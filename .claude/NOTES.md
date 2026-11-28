@@ -29,6 +29,8 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `next build` uses Turbopack, and Sentry wraps route handlers only in webpack builds. An error that a route handler throws reaches Sentry through `onRequestError` in `src/instrumentation.ts`, which waits for the send. A route handler that calls `captureException` by hand must also call `after(() => flush(2000))` (`after` from `next/server`), as `src/server/graphql.ts` does; else Vercel can freeze the function before the event is sent. (from 5.1)
 - Report unexpected errors with `reportClientError` (browser) or through `reportError` of `src/server/graphql.ts`; both tag the event with `graphql.operation` when there is an operation name. `@sentry/nextjs` loads in Jest without a mock and sends nothing (no DSN); to check a Sentry call, mock it with a factory, as `report-client-error.test.ts` does. (from 5.1)
 - In development, React StrictMode runs effects twice, and `useReportWebVitals` cannot unsubscribe: `WebVitalsReporter` gets each Web Vitals metric twice (two `console.table` pairs, two items in `window.__MODQUEUE_VITALS__`). A production build (`pnpm build`, the E2E tests) reports each metric once. (from 5.1)
+- `next dev` writes route types to `apps/web/.next/dev/types/`, and `pnpm typecheck` reads them. After you delete a page (for example, a throwaway check page), typecheck fails with "Cannot find module '…/page.js'" until `next dev` starts once more and writes the types again. (from 5.2)
+- `pnpm add` in `apps/web` can change the optional peer `@babel/core` of `next` and `styled-jsx` in `pnpm-lock.yaml`: task 5.1 moved it from 7.29.13 to 8.1.3, task 5.2 moved it back. Do not edit the lockfile by hand; tell the owner about these lines. (from 5.2)
 
 ## 2.4
 
@@ -85,6 +87,11 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `reportClientError(error: unknown, { operationName })` is in `apps/web/src/lib/monitoring/report-client-error.ts`, not in `error-link.ts` (owner's choice in 4.3): connect Sentry there. `error-link.test.ts` mocks that module, so test the Sentry call in its own test. `operationName` is `undefined` for an anonymous operation. (from 4.3)
 - The three error boundaries (`app/error.tsx`, `app/(console)/error.tsx`, `app/global-error.tsx`) call `reportClientError(error, { operationName: undefined })`: Sentry in `report-client-error.ts` covers them too. (from 4.4)
 
+## 5.3
+
+- `useQueueSearchParams()` returns `[params, setParams]`. `toQueueVariables(params)` returns `{ first, filter, sort }`: `communities` becomes `filter.communitySlugs`, empty lists stay `[]`, and `item` is not a variable. Its return type is inferred from the string unions of `@modqueue/shared`, which match the codegen types (`enumType: 'string-literal'`). (from 5.2)
+- In Jest, `useSearchParams()` returns `null`, because there is no App Router. Mock `next/navigation` as `use-url-state.test.tsx` does: `useSearchParams: () => new URLSearchParams(window.location.search)`. This mock does not re-render after a URL change (Next.js does, through its patched `history.pushState/replaceState`): change the URL, then call `rerender()`. No shared helper exists (owner's choice in 5.2). (from 5.2)
+
 ## 5.4
 
 - Queue rows set the focus ring offset to `-2px` (`design.md`): add `-outline-offset-2` to the row. The global `:focus-visible` rule in `globals.css` gives the rest of the ring. (from 4.1)
@@ -93,6 +100,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 ## 6.1
 
 - A `DropdownMenuCheckboxItem` closes the menu when it is selected (Radix default). To keep a filter menu open for several choices, call `event.preventDefault()` in its `onSelect`. `DropdownMenu` is not modal (owner's choice in 4.2): a click outside closes the menu and also reaches the control under the pointer. (from 4.2)
+- `setParams(patch, { history })` of `useQueueSearchParams()` requires `history` (`'replace'` or `'push'`). It reads the URL at call time, so two calls in one event both apply. A write that gives the same URL adds no history entry. It keeps other parameters and the hash, and writes lists sorted, without duplicates and with readable commas (`reasons=OFF_TOPIC,SPAM`). A component test that clicks a filter needs a re-render after the URL change: the `next/navigation` mock of 5.2 does not re-render by itself (see the notes for 5.3). (from 5.2)
 
 ## 6.2
 
