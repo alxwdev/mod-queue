@@ -26,6 +26,16 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - After `client.resetStore()`, the `data` of `useQuery` is `undefined` until the refetch returns. A control that keeps the focus (a menu trigger) must render from `data ?? previousData`, or it unmounts and the focus falls to `body`. (from 4.4)
 - `useAnnounce()` of `components/feedback/announcer.tsx` returns `announce(message, 'polite' | 'assertive')`; a second message in the same frame replaces the first. The regions have an explicit `aria-live`, so they are read also while a Radix dialog or sheet is open. (from 4.4)
 - With a `DropdownMenu` open, axe's best-practice rule `region` flags the Radix popper wrapper, which is outside the landmarks; the WCAG tags pass. `AxeBuilder` runs the best-practice rules by default: an E2E axe check with an open menu needs `.withTags([...])` or `.disableRules(['region'])`. (from 4.4)
+- `next build` uses Turbopack, and Sentry wraps route handlers only in webpack builds. An error that a route handler throws reaches Sentry through `onRequestError` in `src/instrumentation.ts`, which waits for the send. A route handler that calls `captureException` by hand must also call `after(() => flush(2000))` (`after` from `next/server`), as `src/server/graphql.ts` does; else Vercel can freeze the function before the event is sent. (from 5.1)
+- Report unexpected errors with `reportClientError` (browser) or through `reportError` of `src/server/graphql.ts`; both tag the event with `graphql.operation` when there is an operation name. `@sentry/nextjs` loads in Jest without a mock and sends nothing (no DSN); to check a Sentry call, mock it with a factory, as `report-client-error.test.ts` does. (from 5.1)
+- In development, React StrictMode runs effects twice, and `useReportWebVitals` cannot unsubscribe: `WebVitalsReporter` gets each Web Vitals metric twice (two `console.table` pairs, two items in `window.__MODQUEUE_VITALS__`). A production build (`pnpm build`, the E2E tests) reports each metric once. (from 5.1)
+- `next dev` writes route types to `apps/web/.next/dev/types/`, and `pnpm typecheck` reads them. After you delete a page (for example, a throwaway check page), typecheck fails with "Cannot find module '…/page.js'" until `next dev` starts once more and writes the types again. (from 5.2)
+- `pnpm add` in `apps/web` can change the optional peer `@babel/core` of `next` and `styled-jsx` in `pnpm-lock.yaml`: task 5.1 moved it from 7.29.13 to 8.1.3, task 5.2 moved it back. Do not edit the lockfile by hand; tell the owner about these lines. (from 5.2)
+- Apollo Client 4 reports a new network status (`loading`, `networkStatus`) on a later tick, after a synchronous `act` ends, and React warns "not wrapped in act(...)". Call a function that starts a request in `await act(async () => { …; await Promise.resolve(); })`. To check a state while a request is in flight (for example, `isFetchingMore`), hold the MSW response with a promise, as `hold()` of `useQueueHandler` in `use-queue.test.tsx` does. (from 5.3)
+- The default MSW handlers serve `Queue` (a queue of 120 items in pages by `first` and `after`; the filter and the sort are ignored) and `QueueMeta` (three communities). `src/test/fixtures/queue.ts` builds the data with `__typename` on every object, which the Apollo cache needs and the generated types leave out. Item n has the id `content-0000n` (5 digits, so the ids sort like the numbers) and the cursor `cursor-n`, and is reported n minutes after 2026-11-01 (`OLDEST` order); odd items are posts, even items comments. `buildQueuePage(count, { after, totalCount })` stops at `totalCount` and sets `hasNextPage` from it. (from 5.3)
+- TanStack Virtual in Jest: `jest.setup.ts` gives every element 800 × 600 px, so `QueueList` renders rows 0–8 plus an overscan of 8 (rows 0–16) at the top. `scrollToIndex` needs two test stubs: an `Element.prototype.scrollTo` that sets `scrollTop` and sends a `scroll` event, and a large `scrollHeight` (jsdom gives 0, and the virtualizer limits the offset to `scrollHeight - clientHeight`). `queue-list.test.tsx` has both. (from 5.4)
+- `Providers` render the announcer's `status` and `alert` regions, so a page test finds several elements with `getByRole('status')` or `getByRole('alert')`. Find the message by its text, then check its role. (from 5.4)
+- `react-hooks/incompatible-library` warns on `useVirtualizer` (and other APIs that React Compiler cannot memoize), and lint allows no warnings. The app does not use React Compiler: turn the rule off for that line with a reason, as `queue-list.tsx` does. (from 5.4)
 
 ## 2.4
 
@@ -82,24 +92,42 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `reportClientError(error: unknown, { operationName })` is in `apps/web/src/lib/monitoring/report-client-error.ts`, not in `error-link.ts` (owner's choice in 4.3): connect Sentry there. `error-link.test.ts` mocks that module, so test the Sentry call in its own test. `operationName` is `undefined` for an anonymous operation. (from 4.3)
 - The three error boundaries (`app/error.tsx`, `app/(console)/error.tsx`, `app/global-error.tsx`) call `reportClientError(error, { operationName: undefined })`: Sentry in `report-client-error.ts` covers them too. (from 4.4)
 
+## 5.3
+
+- `useQueueSearchParams()` returns `[params, setParams]`. `toQueueVariables(params)` returns `{ first, filter, sort }`: `communities` becomes `filter.communitySlugs`, empty lists stay `[]`, and `item` is not a variable. Its return type is inferred from the string unions of `@modqueue/shared`, which match the codegen types (`enumType: 'string-literal'`). (from 5.2)
+- In Jest, `useSearchParams()` returns `null`, because there is no App Router. Mock `next/navigation` as `use-url-state.test.tsx` does: `useSearchParams: () => new URLSearchParams(window.location.search)`. This mock does not re-render after a URL change (Next.js does, through its patched `history.pushState/replaceState`): change the URL, then call `rerender()`. No shared helper exists (owner's choice in 5.2). (from 5.2)
+
 ## 5.4
 
 - Queue rows set the focus ring offset to `-2px` (`design.md`): add `-outline-offset-2` to the row. The global `:focus-visible` rule in `globals.css` gives the rest of the ring. (from 4.1)
 - The shell is an app frame (owner's choice in 4.4): `main#main` (`overflow-y-auto`, `p-4 md:p-6`) is the only scroll container of the page and has a fixed height. The queue screen fills it with `h-full`; its list and preview scroll inside. (from 4.4)
+- `useQueue()` returns `{ items, totalCount, hasNextPage, isLoading, isFetchingMore, error, loadMoreError, loadMore, refetch }`. `loadMoreError` (owner's choice in 5.3) is set when the next page fails, and the items stay: show it in the loader row with a Retry that calls `loadMore`. `error` comes from the first load or a `refetch`; `refetch` is the Retry of the error state. `isLoading` is true only while no data exists for the current variables (also after a filter change). `items` keeps its identity while the data does not change. `loadMore` can be called on every scroll: it does nothing while the query loads or without a next page. Without data, `totalCount` is `0`. (from 5.3)
 
 ## 6.1
 
 - A `DropdownMenuCheckboxItem` closes the menu when it is selected (Radix default). To keep a filter menu open for several choices, call `event.preventDefault()` in its `onSelect`. `DropdownMenu` is not modal (owner's choice in 4.2): a click outside closes the menu and also reaches the control under the pointer. (from 4.2)
+- `setParams(patch, { history })` of `useQueueSearchParams()` requires `history` (`'replace'` or `'push'`). It reads the URL at call time, so two calls in one event both apply. A write that gives the same URL adds no history entry. It keeps other parameters and the hash, and writes lists sorted, without duplicates and with readable commas (`reasons=OFF_TOPIC,SPAM`). A component test that clicks a filter needs a re-render after the URL change: the `next/navigation` mock of 5.2 does not re-render by itself (see the notes for 5.3). (from 5.2)
+- `QUEUE_META_QUERY` (`QueueMeta`) in `graphql/queue.graphql.ts` gives `communities { id slug name }`; the default MSW handler returns Budget Travel, Home Gardening and Indie Games. To assert the request variables of a filter, record them in the handler, as `useQueueHandler().requests` in `use-queue.test.tsx` does. (from 5.3)
+- `QueueScreen` puts its states in a frame (`rounded-lg border bg-surface`, `flex-1 min-h-0`) below the page's `PageHeader`: put the toolbar above that frame, inside the screen. `QueueSkeleton` has its own frame, because `page.tsx` uses it as the Suspense fallback. `QueueList` takes a `ref` (`QueueListHandle`) with `scrollToIndex`: use `scrollToIndex(0)` to scroll to the top after a filter change. The empty state already offers "Clear filters" when a reason, type, community or age filter is on (`push`, the sort stays). (from 5.4)
 
 ## 6.2
 
 - Radix's focus trap in `Sheet` skips a scroll container without focusable content: if the body holds only text, the keyboard cannot scroll it, and axe in the browser reports `scrollable-region-focusable` (owner's choice in 4.2: `Sheet` stays as it is). If the ItemSheet body can hold only text, give the body `tabIndex={0}` and a name (a new `Sheet` prop), or make sure the body has a control. (from 4.2)
 - `Sheet` passes no `onOpenAutoFocus` or `onCloseAutoFocus` yet. To focus the sheet title on open, add `onOpenAutoFocus` to `Sheet` (prevent the default, then focus the title; the title needs `tabIndex={-1}`). (from 4.2)
 - `Sheet` now passes `onOpenAutoFocus` (added in 4.4 for the menu sheet: Radix skips links when it focuses the first control on open). (from 4.4)
+- `ContentPreviewFields` selects `reports(first: 5)` (`id reason note createdAt`), the author's `createdAt`, `stats`, `activeBan` and `history(first: 10)` (`id type createdAt reasonTitle banDurationDays moderator { id username }`). Add fields there if the preview needs more. No fixture builder for `ContentPreview` exists yet. (from 5.3)
+- No API field says who handled a content: "Approved by mod_birch" for an item that is no longer pending has no data. `Content` has no such field, and `Author.history` holds only REMOVE and BAN actions. Ask the owner before you change the API or this step. (from 5.3)
+- `lib/hooks/use-media-query.ts` exists (owner's choice in 5.4): `useMediaQuery(query)` returns a boolean, and the server renders `false`. Build `use-layout-mode.ts` on it. `QueueList` uses `(width < 48rem)` for its 88 px phone rows. In Jest, `matchMedia` always returns `false` (`jest.setup.ts`); `queue-list.test.tsx` shows a mock that changes its result. (from 5.4)
+- `QueueList` has no `onOpen` prop yet, because nothing in 5.4 opens an item: add it with the item sheet. A row click calls `onActivate(id)`; the click in the checkbox area calls only `onToggleSelect(id)` and keeps the focus where it was. (from 5.4)
+
+## 6.3
+
+- `QueueScreen` keeps `activeId` and `selectedIds` in local `useState` (owner's choice in 5.4): replace both with `useQueueState`. `QueueRow` is `memo` with primitive props, so pass stable callbacks (`onActivate`, `onToggleSelect`). Without an active item, `QueueList` makes the first row the tab stop, but shows no row as active. (from 5.4)
 
 ## 6.4
 
 - The API orders `id` as Postgres orders `uuid`: by bytes, which is the order of the lowercase hex strings that the API returns. In `compareQueueItems`, compare ids with `<` and `>`, not with `localeCompare`. (from 3.1)
+- `QueueItemData` of `src/test/fixtures/queue.ts` is the `QueueItemFields` data with `__typename` on every object, so `cache.writeQuery` and `restoreToQueue` can store `buildQueueItem()` and `buildQueuePage()` data as they are. All fixture items have the same community and `SPAM` × 1: give the comparator and matcher tables their own values through `buildQueueItem(overrides)`. (from 5.3)
 
 ## 7.1
 
@@ -114,6 +142,15 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `SettingsMenu` is a `DropdownMenu` with one `DropdownMenuCheckboxItem` "Single-key shortcuts" (owner's choice in 4.4); add the item that opens the dialog there. The item closes the menu when it is selected (Radix default). (from 4.4)
 - At 320 px the header has about 10 px free. A header button "Keyboard shortcuts" next to the switcher must be an `IconButton` (32 px), and the switcher then cuts "mod_aurora" with an ellipsis; check the header at 320 px. (from 4.4)
+
+## 8.1
+
+- `QueueList` (`components/queue-list.tsx`) renders `div[role=listbox]` inside its own scroll container; the rows are absolutely positioned `role="option"` elements with the id `queue-row-<id>`. Put the listbox `onKeyDown` on that `div`: the rows have an ESLint exception that says the listbox handles their keys. `ref.scrollToIndex(index, options)` is the `QueueListHandle`. The tab-stop row (the active one, else the first) always stays rendered through `rangeExtractor`, also when it is scrolled away. The loader row is outside the listbox. (from 5.4)
+- `QueueList` calls `onLoadMore` itself when one of the last 10 loaded items renders (also after `End` or `j` near the end) and not after a failed page (`loadMoreFailed`). It reacts to a change of the items, not to a new `onLoadMore`: Apollo ends a failed page before `loadMoreError` is set. (from 5.4)
+
+## 8.2
+
+- `EmptyState` gives its heading `tabIndex={-1}`: the queue's empty-state heading "Queue is clear" (level 2) is the focus target when the queue becomes empty. (from 5.4)
 
 ## 9.1
 
@@ -146,7 +183,16 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `route.test.ts`: mock `@modqueue/api` with a factory (`jest.mock('@modqueue/api', () => ({ … }))`). A plain import, `jest.mock` without a factory (automock) or `jest.requireActual` loads the real package. Its seed imports faker 10, which ships only ES modules, and the web test fails with "Must use import to load ES Module: …@faker-js/faker…". If a test needs the real package, add `@faker-js/faker` to `esmPackages` in `apps/web/jest.config.ts`. Checked with throwaway web Jest tests on 2026-11-26. (from 1.6)
 
+## 11.3
+
+- `next.config.ts` exports `withSentryConfig(nextConfig, …)`: wrap the bundle analyzer inside it, `withSentryConfig(withBundleAnalyzer(nextConfig), …)`. The browser SDK (`src/instrumentation-client.ts`) has `browserTracingIntegration` and no Replay, and it is part of the first-load JS of every page. (from 5.1)
+- Scroll profile (owner's choice in 5.4): from about 4,600 loaded queue items on, each page load gives long tasks over 50 ms (about 200 ms at 6,000, up to 530 ms at 7,000), because Apollo reads the whole merged `queue` list two times per page (`diff` → `executeSubSelectedArray`, with the `read` of `relayStylePagination`). The virtualized list itself has none. Find out where the second read comes from and remove it, then measure again and update `docs/quality.md`. Pages that are stored apart in the cache would scale, but break the single-list design of the 6.4 cache helpers: ask the owner first. In a production build the method names in a CPU profile stay readable (`diff`, `readField`). (from 5.4)
+
 ## 11.4
 
 - Coverage thresholds apply only when `COVERAGE_THRESHOLDS=1` (all three Jest configs). Set it for `pnpm test:coverage` in CI. (from 1.5, 2.1)
 - An enforced run fails when a threshold path matches no files ("Coverage data for ./src/\*\*/hooks/\*\* was not found"). In `apps/web`, a glob threshold applies to each matching file. (from 1.5, 2.1)
+
+## 12.2
+
+- Sentry gets the Web Vitals only as measurements of the sampled page loads (`tracesSampleRate` 0.2 in production), so a few visits may show none. An ad blocker in the checking browser can block the requests to `*.ingest.sentry.io`: check with it turned off. (from 5.1)

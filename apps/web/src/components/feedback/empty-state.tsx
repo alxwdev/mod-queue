@@ -15,7 +15,10 @@ export function EmptyState({ title, description, action, headingLevel = 2 }: Emp
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
-      <Heading className="text-lg font-semibold">{title}</Heading>
+      {/* -1: a screen can move the focus here when its content disappears (the queue, task 8.2). */}
+      <Heading tabIndex={-1} className="text-lg font-semibold">
+        {title}
+      </Heading>
       {description && <p className="max-w-prose text-sm text-fg-muted">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
