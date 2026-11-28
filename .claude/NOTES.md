@@ -31,6 +31,8 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - In development, React StrictMode runs effects twice, and `useReportWebVitals` cannot unsubscribe: `WebVitalsReporter` gets each Web Vitals metric twice (two `console.table` pairs, two items in `window.__MODQUEUE_VITALS__`). A production build (`pnpm build`, the E2E tests) reports each metric once. (from 5.1)
 - `next dev` writes route types to `apps/web/.next/dev/types/`, and `pnpm typecheck` reads them. After you delete a page (for example, a throwaway check page), typecheck fails with "Cannot find module '…/page.js'" until `next dev` starts once more and writes the types again. (from 5.2)
 - `pnpm add` in `apps/web` can change the optional peer `@babel/core` of `next` and `styled-jsx` in `pnpm-lock.yaml`: task 5.1 moved it from 7.29.13 to 8.1.3, task 5.2 moved it back. Do not edit the lockfile by hand; tell the owner about these lines. (from 5.2)
+- Apollo Client 4 reports a new network status (`loading`, `networkStatus`) on a later tick, after a synchronous `act` ends, and React warns "not wrapped in act(...)". Call a function that starts a request in `await act(async () => { …; await Promise.resolve(); })`. To check a state while a request is in flight (for example, `isFetchingMore`), hold the MSW response with a promise, as `hold()` of `useQueueHandler` in `use-queue.test.tsx` does. (from 5.3)
+- The default MSW handlers serve `Queue` (a queue of 120 items in pages by `first` and `after`; the filter and the sort are ignored) and `QueueMeta` (three communities). `src/test/fixtures/queue.ts` builds the data with `__typename` on every object, which the Apollo cache needs and the generated types leave out. Item n has the id `content-0000n` (5 digits, so the ids sort like the numbers) and the cursor `cursor-n`, and is reported n minutes after 2026-11-01 (`OLDEST` order); odd items are posts, even items comments. `buildQueuePage(count, { after, totalCount })` stops at `totalCount` and sets `hasNextPage` from it. (from 5.3)
 
 ## 2.4
 
@@ -96,21 +98,26 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - Queue rows set the focus ring offset to `-2px` (`design.md`): add `-outline-offset-2` to the row. The global `:focus-visible` rule in `globals.css` gives the rest of the ring. (from 4.1)
 - The shell is an app frame (owner's choice in 4.4): `main#main` (`overflow-y-auto`, `p-4 md:p-6`) is the only scroll container of the page and has a fixed height. The queue screen fills it with `h-full`; its list and preview scroll inside. (from 4.4)
+- `useQueue()` returns `{ items, totalCount, hasNextPage, isLoading, isFetchingMore, error, loadMoreError, loadMore, refetch }`. `loadMoreError` (owner's choice in 5.3) is set when the next page fails, and the items stay: show it in the loader row with a Retry that calls `loadMore`. `error` comes from the first load or a `refetch`; `refetch` is the Retry of the error state. `isLoading` is true only while no data exists for the current variables (also after a filter change). `items` keeps its identity while the data does not change. `loadMore` can be called on every scroll: it does nothing while the query loads or without a next page. Without data, `totalCount` is `0`. (from 5.3)
 
 ## 6.1
 
 - A `DropdownMenuCheckboxItem` closes the menu when it is selected (Radix default). To keep a filter menu open for several choices, call `event.preventDefault()` in its `onSelect`. `DropdownMenu` is not modal (owner's choice in 4.2): a click outside closes the menu and also reaches the control under the pointer. (from 4.2)
 - `setParams(patch, { history })` of `useQueueSearchParams()` requires `history` (`'replace'` or `'push'`). It reads the URL at call time, so two calls in one event both apply. A write that gives the same URL adds no history entry. It keeps other parameters and the hash, and writes lists sorted, without duplicates and with readable commas (`reasons=OFF_TOPIC,SPAM`). A component test that clicks a filter needs a re-render after the URL change: the `next/navigation` mock of 5.2 does not re-render by itself (see the notes for 5.3). (from 5.2)
+- `QUEUE_META_QUERY` (`QueueMeta`) in `graphql/queue.graphql.ts` gives `communities { id slug name }`; the default MSW handler returns Budget Travel, Home Gardening and Indie Games. To assert the request variables of a filter, record them in the handler, as `useQueueHandler().requests` in `use-queue.test.tsx` does. (from 5.3)
 
 ## 6.2
 
 - Radix's focus trap in `Sheet` skips a scroll container without focusable content: if the body holds only text, the keyboard cannot scroll it, and axe in the browser reports `scrollable-region-focusable` (owner's choice in 4.2: `Sheet` stays as it is). If the ItemSheet body can hold only text, give the body `tabIndex={0}` and a name (a new `Sheet` prop), or make sure the body has a control. (from 4.2)
 - `Sheet` passes no `onOpenAutoFocus` or `onCloseAutoFocus` yet. To focus the sheet title on open, add `onOpenAutoFocus` to `Sheet` (prevent the default, then focus the title; the title needs `tabIndex={-1}`). (from 4.2)
 - `Sheet` now passes `onOpenAutoFocus` (added in 4.4 for the menu sheet: Radix skips links when it focuses the first control on open). (from 4.4)
+- `ContentPreviewFields` selects `reports(first: 5)` (`id reason note createdAt`), the author's `createdAt`, `stats`, `activeBan` and `history(first: 10)` (`id type createdAt reasonTitle banDurationDays moderator { id username }`). Add fields there if the preview needs more. No fixture builder for `ContentPreview` exists yet. (from 5.3)
+- No API field says who handled a content: "Approved by mod_birch" for an item that is no longer pending has no data. `Content` has no such field, and `Author.history` holds only REMOVE and BAN actions. Ask the owner before you change the API or this step. (from 5.3)
 
 ## 6.4
 
 - The API orders `id` as Postgres orders `uuid`: by bytes, which is the order of the lowercase hex strings that the API returns. In `compareQueueItems`, compare ids with `<` and `>`, not with `localeCompare`. (from 3.1)
+- `QueueItemData` of `src/test/fixtures/queue.ts` is the `QueueItemFields` data with `__typename` on every object, so `cache.writeQuery` and `restoreToQueue` can store `buildQueueItem()` and `buildQueuePage()` data as they are. All fixture items have the same community and `SPAM` × 1: give the comparator and matcher tables their own values through `buildQueueItem(overrides)`. (from 5.3)
 
 ## 7.1
 
