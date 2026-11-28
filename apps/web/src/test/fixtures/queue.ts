@@ -1,4 +1,8 @@
-import type { QueueItemFieldsFragment, QueueQuery } from '@/gql/graphql';
+import type {
+  ContentPreviewFieldsFragment,
+  QueueItemFieldsFragment,
+  QueueQuery,
+} from '@/gql/graphql';
 
 // The API sends `__typename` on every object, and the Apollo cache needs it to store them, but
 // the generated types leave it out: the fixtures add it.
@@ -23,8 +27,28 @@ export type QueuePageData = QueueQuery['queue'] & {
   pageInfo: { __typename: 'PageInfo'; hasNextPage: boolean; endCursor: string | null };
 };
 
+type PreviewAuthor = ContentPreviewFieldsFragment['author'];
+type PreviewAction = PreviewAuthor['history'][number];
+
+/** The `ContentPreviewFields` data of one item as the API sends it, with the type names. */
+export type ContentPreviewData = Omit<QueueItemData, 'author'> &
+  Pick<ContentPreviewFieldsFragment, 'parentTitle' | 'createdAt'> & {
+    handledBy: { __typename: 'Moderator'; id: string; username: string } | null;
+    reports: (ContentPreviewFieldsFragment['reports'][number] & { __typename: 'Report' })[];
+    author: Omit<PreviewAuthor, 'stats' | 'activeBan' | 'history'> & {
+      __typename: 'Author';
+      stats: PreviewAuthor['stats'] & { __typename: 'AuthorStats' };
+      activeBan: (NonNullable<PreviewAuthor['activeBan']> & { __typename: 'Ban' }) | null;
+      history: (Omit<PreviewAction, 'moderator'> & {
+        __typename: 'ModAction';
+        moderator: PreviewAction['moderator'] & { __typename: 'Moderator' };
+      })[];
+    };
+  };
+
 const FIRST_REPORTED_AT = Date.parse('2026-11-01T00:00:00.000Z');
 const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
 
 // Item n (from 1) is reported n minutes after the start, so the items are in `OLDEST` order.
 // Zero-padded ids sort like the numbers.
@@ -64,6 +88,47 @@ function numberOf(cursor: string) {
 /** A pending queue item (item 1 of a fixture queue) with the given fields changed. */
 export function buildQueueItem(overrides: Partial<QueueItemData> = {}): QueueItemData {
   return { ...numberedItem(1), ...overrides };
+}
+
+/** The number n of the fixture item id `content-0000n`, or null for another id. */
+export function fixtureItemNumber(id: string) {
+  const n = /^content-(\d{5})$/.exec(id)?.[1];
+  return n === undefined ? null : Number(n);
+}
+
+/**
+ * The preview of fixture item n with the given fields changed: posted an hour before its first
+ * report, one report without a note, an author without removals, bans or history. A comment
+ * replies to the post before it.
+ */
+export function buildContentPreview(
+  n = 1,
+  overrides: Partial<ContentPreviewData> = {},
+): ContentPreviewData {
+  const item = numberedItem(n);
+  return {
+    ...item,
+    parentTitle: item.type === 'COMMENT' ? `Post ${n - 1}` : null,
+    createdAt: new Date(Date.parse(item.firstReportedAt) - HOUR_MS).toISOString(),
+    handledBy: null,
+    reports: [
+      {
+        __typename: 'Report',
+        id: `report-${n}-1`,
+        reason: 'SPAM',
+        note: null,
+        createdAt: item.firstReportedAt,
+      },
+    ],
+    author: {
+      ...item.author,
+      createdAt: '2025-11-01T00:00:00.000Z',
+      stats: { __typename: 'AuthorStats', removals: 0, bans: 0 },
+      activeBan: null,
+      history: [],
+    },
+    ...overrides,
+  };
 }
 
 /**

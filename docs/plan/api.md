@@ -182,6 +182,7 @@ type Content {
   reports(first: Int = 5): [Report!]!                        # newest first
   community: Community!
   author: Author!
+  handledBy: Moderator                                       # of the latest action that is not undone; null while PENDING
 }
 type ContentEdge { cursor: String! node: Content! }
 type ContentConnection { edges: [ContentEdge!]! pageInfo: PageInfo! totalCount: Int! }

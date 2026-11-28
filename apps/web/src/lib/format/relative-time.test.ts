@@ -1,4 +1,4 @@
-import { formatRelativeTime } from './relative-time';
+import { formatRelativeTime, formatTimeAgo } from './relative-time';
 
 const NOW = Date.parse('2026-11-28T12:00:00.000Z');
 
@@ -31,5 +31,15 @@ describe('formatRelativeTime', () => {
   it('formats a time in the future as "just now"', () => {
     // The clocks of the server and the browser can differ by a few seconds.
     expect(formatRelativeTime(ago(-5 * SECOND), NOW)).toBe('just now');
+  });
+});
+
+describe('formatTimeAgo', () => {
+  it.each([
+    ['5 min', 5 * MINUTE, '5 min ago'],
+    ['2 d', 2 * DAY, '2 d ago'],
+    ['30 s', 30 * SECOND, 'just now'],
+  ])('formats %s ago as "%s"', (_label, elapsed, expected) => {
+    expect(formatTimeAgo(ago(elapsed), NOW)).toBe(expected);
   });
 });

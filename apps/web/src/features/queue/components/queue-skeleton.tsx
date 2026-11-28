@@ -6,7 +6,7 @@ const ROW_COUNT = 12;
 
 /**
  * The queue screen until it reads the URL (the Suspense fallback of the page): the first row of the
- * toolbar and the list skeleton, so nothing moves when the screen renders.
+ * toolbar, the list skeleton and the empty preview frame, so nothing moves when the screen renders.
  */
 export function QueueSkeleton() {
   return (
@@ -15,7 +15,11 @@ export function QueueSkeleton() {
       <div className="flex min-h-8 items-center">
         <Skeleton className="h-3 w-24" />
       </div>
-      <QueueListSkeleton />
+      {/* The grid and the preview frame of QueueScreen. */}
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(22rem,2fr)_3fr]">
+        <QueueListSkeleton />
+        <div className="hidden min-h-0 rounded-lg border border-line bg-surface lg:block" />
+      </div>
     </div>
   );
 }

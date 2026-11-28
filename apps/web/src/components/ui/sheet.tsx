@@ -3,7 +3,7 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import { type ComponentProps, type ReactElement, type ReactNode, useRef } from 'react';
 import { dialogLayout, overlayClassName } from './dialog';
 import { IconButton } from './icon-button';
 
@@ -26,7 +26,10 @@ type SheetProps = Pick<
   ComponentProps<typeof DialogPrimitive.Root>,
   'open' | 'defaultOpen' | 'onOpenChange'
 > &
-  Pick<ComponentProps<typeof DialogPrimitive.Content>, 'children' | 'onOpenAutoFocus'> &
+  Pick<
+    ComponentProps<typeof DialogPrimitive.Content>,
+    'children' | 'onOpenAutoFocus' | 'onCloseAutoFocus'
+  > &
   VariantProps<typeof sheetVariants> & {
     /** The visible heading; it is also the accessible name of the sheet. */
     title: ReactNode;
@@ -36,6 +39,10 @@ type SheetProps = Pick<
     trigger?: ReactElement;
     /** Content at the bottom, such as the phone action bar; it stays in view while the body scrolls. */
     footer?: ReactNode;
+    /** On open, the focus goes to the title instead of the first control of the body. */
+    focusTitleOnOpen?: boolean;
+    /** The body is a frame without padding and scrolling: its content fills it and scrolls itself. */
+    fillBody?: boolean;
     /** `"queue"` lets the queue shortcuts work inside the sheet (`useHotkeys`). */
     'data-hotkeys-scope'?: 'queue';
   };
@@ -50,10 +57,20 @@ export function Sheet({
   side,
   trigger,
   footer,
+  focusTitleOnOpen,
+  fillBody,
   'data-hotkeys-scope': hotkeysScope,
   onOpenAutoFocus,
+  onCloseAutoFocus,
   children,
 }: SheetProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  function focusTitle(event: Event) {
+    event.preventDefault();
+    titleRef.current?.focus();
+  }
+
   return (
     <DialogPrimitive.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       {trigger && <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>}
@@ -61,18 +78,28 @@ export function Sheet({
         <DialogPrimitive.Overlay className={overlayClassName} />
         <DialogPrimitive.Content
           data-hotkeys-scope={hotkeysScope}
-          onOpenAutoFocus={onOpenAutoFocus}
+          onOpenAutoFocus={focusTitleOnOpen ? focusTitle : onOpenAutoFocus}
+          onCloseAutoFocus={onCloseAutoFocus}
           className={sheetVariants({ side })}
         >
           <div className={dialogLayout.header}>
-            <DialogPrimitive.Title className={dialogLayout.title}>{title}</DialogPrimitive.Title>
+            <DialogPrimitive.Title
+              ref={titleRef}
+              // Focusable by script only, for focusTitleOnOpen.
+              tabIndex={focusTitleOnOpen ? -1 : undefined}
+              className={dialogLayout.title}
+            >
+              {title}
+            </DialogPrimitive.Title>
             {description && (
               <DialogPrimitive.Description className={dialogLayout.description}>
                 {description}
               </DialogPrimitive.Description>
             )}
           </div>
-          <div className={dialogLayout.body}>{children}</div>
+          <div className={fillBody ? 'flex min-h-0 flex-1 flex-col' : dialogLayout.body}>
+            {children}
+          </div>
           {footer && <div className={dialogLayout.footer}>{footer}</div>}
           {/* Last in the DOM: on open, Radix focuses the first control of the body, not Close. */}
           <DialogPrimitive.Close asChild>

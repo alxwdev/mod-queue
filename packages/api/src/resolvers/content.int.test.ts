@@ -120,6 +120,50 @@ describe('Query.content', () => {
   });
 });
 
+describe('Content.handledBy', () => {
+  const HANDLED_BY = /* GraphQL */ `
+    query HandledBy($id: ID!) {
+      content(id: $id) {
+        handledBy {
+          username
+        }
+      }
+    }
+  `;
+
+  interface HandledByData {
+    content: { handledBy: { username: string } | null };
+  }
+
+  it('returns the moderator of the latest action that is not undone', async () => {
+    const moderator = await createModerator();
+    const content = await createContent({ status: 'APPROVED' });
+    const action = async (username: string, data: Parameters<typeof createAction>[0]) =>
+      createAction({
+        contentId: content.id,
+        moderatorId: (await createModerator({ username })).id,
+        ...data,
+      });
+    await action('mod_old', { type: 'REMOVE', createdAt: hoursAgo(3), undoneAt: hoursAgo(2.5) });
+    await action('mod_birch', { type: 'APPROVE', createdAt: hoursAgo(2) });
+    await action('mod_undone', { type: 'REMOVE', createdAt: hoursAgo(1), undoneAt: NOW });
+
+    const result = await execute<HandledByData>(HANDLED_BY, { id: content.id }, { moderator, now });
+
+    expect(result.data?.content.handledBy).toEqual({ username: 'mod_birch' });
+  });
+
+  it('returns null for a pending item, also after an undone action', async () => {
+    const moderator = await createModerator();
+    const content = await createContent();
+    await createAction({ contentId: content.id, type: 'APPROVE', undoneAt: NOW });
+
+    const result = await execute<HandledByData>(HANDLED_BY, { id: content.id }, { moderator, now });
+
+    expect(result.data?.content.handledBy).toBeNull();
+  });
+});
+
 describe('Author.history', () => {
   const HISTORY = /* GraphQL */ `
     query History($id: ID!, $first: Int) {

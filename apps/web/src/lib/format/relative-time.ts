@@ -14,3 +14,9 @@ export function formatRelativeTime(isoDate: string, now: number) {
   if (elapsed < DAY_MS) return `${Math.floor(elapsed / HOUR_MS)} h`;
   return `${Math.floor(elapsed / DAY_MS)} d`;
 }
+
+/** The age of an ISO date as a phrase: "just now", "5 min ago" or "2 d ago". */
+export function formatTimeAgo(isoDate: string, now: number) {
+  const age = formatRelativeTime(isoDate, now);
+  return age === 'just now' ? age : `${age} ago`;
+}

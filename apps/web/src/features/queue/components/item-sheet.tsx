@@ -1,0 +1,35 @@
+import { Sheet } from '@/components/ui/sheet';
+import { PreviewPane } from './preview-pane';
+
+type ItemSheetProps = {
+  open: boolean;
+  /** The item to show; it stays while the sheet slides out. */
+  contentId: string | null;
+  /** `"right"` on tablet, `"full"` (the whole screen) on phone. */
+  side: 'right' | 'full';
+  /** Called on X, `Esc` and a click outside; the parent closes the sheet through `open`. */
+  onClose: () => void;
+  /** Moves the focus when the sheet has closed, for example back to the row. */
+  onCloseAutoFocus: (event: Event) => void;
+};
+
+/** The preview of a queue item in a sheet, below desktop width. */
+export function ItemSheet({ open, contentId, side, onClose, onCloseAutoFocus }: ItemSheetProps) {
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+      title="Report details"
+      side={side}
+      // The preview scrolls itself and keeps its action bar at the bottom of the sheet.
+      fillBody
+      focusTitleOnOpen
+      onCloseAutoFocus={onCloseAutoFocus}
+      data-hotkeys-scope="queue"
+    >
+      {contentId !== null && <PreviewPane key={contentId} contentId={contentId} />}
+    </Sheet>
+  );
+}

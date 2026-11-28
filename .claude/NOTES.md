@@ -39,6 +39,9 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `DropdownMenu` and `Sheet` pass their `trigger` through Radix `asChild`: give them a `Button` element, or a function that returns one (`menuTrigger()` in `queue-filters.tsx`). A wrapper component gets the trigger props and must forward them, or the menu does not open. (from 6.1)
 - A queue test that changes the URL and then ends leaves the `Queue` request in flight; the result arrives after the test, and React warns "not wrapped in act(...)". Wait for the new results first, for example for the count (`await screen.findByText('120 reports')`): the toolbar shows a skeleton in its place until they arrive. (from 6.1)
 - A `scrollTo` stub that sends the `scroll` event at once makes TanStack Virtual call `flushSync` inside a React commit when an effect scrolls the list ("flushSync was called from inside a lifecycle method"). Send the event in a microtask and send none when the offset stays the same, as a browser does (`queue-toolbar.test.tsx`). (from 6.1)
+- To test the tablet or phone layout, call `mockViewport(width)` of `src/test/viewport.ts` before the render: `matchMedia` then answers the `(width < Nrem)` queries for that width, and `resize(width)` calls the listeners; call `restore()` after the test. Without it, every query is `false`, which is the desktop layout. (from 6.2)
+- The default MSW handler `ContentPreview` serves `buildContentPreview(n)` for a fixture id `content-0000n` and `null` for another id. While a `Sheet` that `?item=` opened is open, Radix hides the list: find it with `{ hidden: true }` (`item-sheet.test.tsx`). (from 6.2)
+- `jsx-a11y/no-noninteractive-tabindex` reports the `tabIndex` line, not the line of the tag: put the `// eslint-disable-next-line` comment inside the tag, above `tabIndex` (`preview-pane.tsx`). (from 6.2)
 
 ## 2.4
 
@@ -128,6 +131,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `QueueScreen` keeps `activeId` and `selectedIds` in local `useState` (owner's choice in 5.4): replace both with `useQueueState`. `QueueRow` is `memo` with primitive props, so pass stable callbacks (`onActivate`, `onToggleSelect`). Without an active item, `QueueList` makes the first row the tab stop, but shows no row as active. (from 5.4)
 - When the results of other filters or another sort arrive (a filter change, Back, Forward, Clear filters of the empty state), `QueueScreen` makes the first item active (`shownViewKey` in `queue-screen.tsx`). `itemsChanged` keeps the old active id when it is still loaded, so keep this rule when the reducer replaces `setActiveId`, for example with `moveTo` `first` at that point. The test "announces the results of a filter change, makes the first item active and keeps the focus" of `queue-toolbar.test.tsx` checks it: item 3 is in both result lists. (from 6.1)
+- `QueueScreen` starts `activeId` from `?item=` (owner's choice in 6.2): give the reducer the same initial state. A row click calls `activateItem`, which also opens the sheet below desktop width (it pushes `?item=`); it depends on `layoutMode`, so it changes once when the layout mode changes. (from 6.2)
 
 ## 6.4
 
@@ -138,6 +142,11 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `approveContent`, `removeContent` and `banAuthor` return the `results` in the order of the input ids. The `content` of a result is `null` only for `NOT_FOUND`; `handledBy` can also be `null` for `ALREADY_HANDLED` (an item without a non-undone action). (from 3.2)
 - `undoModeration` gives `NOT_FOUND` for a batch that is already undone, also when a parallel undo of the same batch won: handle it like `UNDO_EXPIRED` and `FORBIDDEN`. `restored` has no defined order and holds only the items that still had the status that the batch set. (from 3.2)
+
+## 7.2
+
+- The action slot is the `actions` prop of `PreviewPane` in all three layouts (owner's choice in 6.2): the pane renders it in its footer, inside a `fieldset` that is `disabled` while the item is not `PENDING`, so the buttons need no state of their own. The preview scrolls itself, so on phone its footer is the bottom bar of the full-screen sheet; do not use the `footer` of `Sheet` for it. `ItemSheet` has no `actions` prop yet: pass it through to its `PreviewPane`. (from 6.2)
+- The open sheet shows `params.item ?? activeId`. To show the next item after an action, write the next id with `setParams({ item }, { history: 'replace' })` (a push would make Back show the handled item); to close it, call the `closeItem()` of `queue-screen.tsx`, which goes back when the screen pushed the entry. (from 6.2)
 
 ## 7.4
 
@@ -152,6 +161,8 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `QueueList` (`components/queue-list.tsx`) renders `div[role=listbox]` inside its own scroll container; the rows are absolutely positioned `role="option"` elements with the id `queue-row-<id>`. Put the listbox `onKeyDown` on that `div`: the rows have an ESLint exception that says the listbox handles their keys. `ref.scrollToIndex(index, options)` is the `QueueListHandle`. The tab-stop row (the active one, else the first) always stays rendered through `rangeExtractor`, also when it is scrolled away. The loader row is outside the listbox. (from 5.4)
 - `QueueList` calls `onLoadMore` itself when one of the last 10 loaded items renders (also after `End` or `j` near the end) and not after a failed page (`loadMoreFailed`). It reacts to a change of the items, not to a new `onLoadMore`: Apollo ends a failed page before `loadMoreError` is set. (from 5.4)
+- The inline preview is `PreviewPane` in a focusable scroll region "Preview" (`tabIndex={0}`); its heading is the first `h2` inside it, without `tabIndex`: give it `tabIndex={-1}` for `Enter`. `PreviewPane` remounts for each item (`key={activeId}`). (from 6.2)
+- Only the sheet (tablet and phone) writes `?item=` in 6.2. On desktop a `?item=` from a link stays after another row is clicked, and a resize to tablet then opens the sheet for the item of the URL: mirroring the active item to the URL fixes both. Below desktop the URL already holds the open item: mirror only on desktop. (from 6.2)
 
 ## 8.2
 
