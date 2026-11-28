@@ -33,6 +33,9 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `pnpm add` in `apps/web` can change the optional peer `@babel/core` of `next` and `styled-jsx` in `pnpm-lock.yaml`: task 5.1 moved it from 7.29.13 to 8.1.3, task 5.2 moved it back. Do not edit the lockfile by hand; tell the owner about these lines. (from 5.2)
 - Apollo Client 4 reports a new network status (`loading`, `networkStatus`) on a later tick, after a synchronous `act` ends, and React warns "not wrapped in act(...)". Call a function that starts a request in `await act(async () => { …; await Promise.resolve(); })`. To check a state while a request is in flight (for example, `isFetchingMore`), hold the MSW response with a promise, as `hold()` of `useQueueHandler` in `use-queue.test.tsx` does. (from 5.3)
 - The default MSW handlers serve `Queue` (a queue of 120 items in pages by `first` and `after`; the filter and the sort are ignored) and `QueueMeta` (three communities). `src/test/fixtures/queue.ts` builds the data with `__typename` on every object, which the Apollo cache needs and the generated types leave out. Item n has the id `content-0000n` (5 digits, so the ids sort like the numbers) and the cursor `cursor-n`, and is reported n minutes after 2026-11-01 (`OLDEST` order); odd items are posts, even items comments. `buildQueuePage(count, { after, totalCount })` stops at `totalCount` and sets `hasNextPage` from it. (from 5.3)
+- TanStack Virtual in Jest: `jest.setup.ts` gives every element 800 × 600 px, so `QueueList` renders rows 0–8 plus an overscan of 8 (rows 0–16) at the top. `scrollToIndex` needs two test stubs: an `Element.prototype.scrollTo` that sets `scrollTop` and sends a `scroll` event, and a large `scrollHeight` (jsdom gives 0, and the virtualizer limits the offset to `scrollHeight - clientHeight`). `queue-list.test.tsx` has both. (from 5.4)
+- `Providers` render the announcer's `status` and `alert` regions, so a page test finds several elements with `getByRole('status')` or `getByRole('alert')`. Find the message by its text, then check its role. (from 5.4)
+- `react-hooks/incompatible-library` warns on `useVirtualizer` (and other APIs that React Compiler cannot memoize), and lint allows no warnings. The app does not use React Compiler: turn the rule off for that line with a reason, as `queue-list.tsx` does. (from 5.4)
 
 ## 2.4
 
@@ -105,6 +108,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - A `DropdownMenuCheckboxItem` closes the menu when it is selected (Radix default). To keep a filter menu open for several choices, call `event.preventDefault()` in its `onSelect`. `DropdownMenu` is not modal (owner's choice in 4.2): a click outside closes the menu and also reaches the control under the pointer. (from 4.2)
 - `setParams(patch, { history })` of `useQueueSearchParams()` requires `history` (`'replace'` or `'push'`). It reads the URL at call time, so two calls in one event both apply. A write that gives the same URL adds no history entry. It keeps other parameters and the hash, and writes lists sorted, without duplicates and with readable commas (`reasons=OFF_TOPIC,SPAM`). A component test that clicks a filter needs a re-render after the URL change: the `next/navigation` mock of 5.2 does not re-render by itself (see the notes for 5.3). (from 5.2)
 - `QUEUE_META_QUERY` (`QueueMeta`) in `graphql/queue.graphql.ts` gives `communities { id slug name }`; the default MSW handler returns Budget Travel, Home Gardening and Indie Games. To assert the request variables of a filter, record them in the handler, as `useQueueHandler().requests` in `use-queue.test.tsx` does. (from 5.3)
+- `QueueScreen` puts its states in a frame (`rounded-lg border bg-surface`, `flex-1 min-h-0`) below the page's `PageHeader`: put the toolbar above that frame, inside the screen. `QueueSkeleton` has its own frame, because `page.tsx` uses it as the Suspense fallback. `QueueList` takes a `ref` (`QueueListHandle`) with `scrollToIndex`: use `scrollToIndex(0)` to scroll to the top after a filter change. The empty state already offers "Clear filters" when a reason, type, community or age filter is on (`push`, the sort stays). (from 5.4)
 
 ## 6.2
 
@@ -113,6 +117,12 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `Sheet` now passes `onOpenAutoFocus` (added in 4.4 for the menu sheet: Radix skips links when it focuses the first control on open). (from 4.4)
 - `ContentPreviewFields` selects `reports(first: 5)` (`id reason note createdAt`), the author's `createdAt`, `stats`, `activeBan` and `history(first: 10)` (`id type createdAt reasonTitle banDurationDays moderator { id username }`). Add fields there if the preview needs more. No fixture builder for `ContentPreview` exists yet. (from 5.3)
 - No API field says who handled a content: "Approved by mod_birch" for an item that is no longer pending has no data. `Content` has no such field, and `Author.history` holds only REMOVE and BAN actions. Ask the owner before you change the API or this step. (from 5.3)
+- `lib/hooks/use-media-query.ts` exists (owner's choice in 5.4): `useMediaQuery(query)` returns a boolean, and the server renders `false`. Build `use-layout-mode.ts` on it. `QueueList` uses `(width < 48rem)` for its 88 px phone rows. In Jest, `matchMedia` always returns `false` (`jest.setup.ts`); `queue-list.test.tsx` shows a mock that changes its result. (from 5.4)
+- `QueueList` has no `onOpen` prop yet, because nothing in 5.4 opens an item: add it with the item sheet. A row click calls `onActivate(id)`; the click in the checkbox area calls only `onToggleSelect(id)` and keeps the focus where it was. (from 5.4)
+
+## 6.3
+
+- `QueueScreen` keeps `activeId` and `selectedIds` in local `useState` (owner's choice in 5.4): replace both with `useQueueState`. `QueueRow` is `memo` with primitive props, so pass stable callbacks (`onActivate`, `onToggleSelect`). Without an active item, `QueueList` makes the first row the tab stop, but shows no row as active. (from 5.4)
 
 ## 6.4
 
@@ -132,6 +142,15 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `SettingsMenu` is a `DropdownMenu` with one `DropdownMenuCheckboxItem` "Single-key shortcuts" (owner's choice in 4.4); add the item that opens the dialog there. The item closes the menu when it is selected (Radix default). (from 4.4)
 - At 320 px the header has about 10 px free. A header button "Keyboard shortcuts" next to the switcher must be an `IconButton` (32 px), and the switcher then cuts "mod_aurora" with an ellipsis; check the header at 320 px. (from 4.4)
+
+## 8.1
+
+- `QueueList` (`components/queue-list.tsx`) renders `div[role=listbox]` inside its own scroll container; the rows are absolutely positioned `role="option"` elements with the id `queue-row-<id>`. Put the listbox `onKeyDown` on that `div`: the rows have an ESLint exception that says the listbox handles their keys. `ref.scrollToIndex(index, options)` is the `QueueListHandle`. The tab-stop row (the active one, else the first) always stays rendered through `rangeExtractor`, also when it is scrolled away. The loader row is outside the listbox. (from 5.4)
+- `QueueList` calls `onLoadMore` itself when one of the last 10 loaded items renders (also after `End` or `j` near the end) and not after a failed page (`loadMoreFailed`). It reacts to a change of the items, not to a new `onLoadMore`: Apollo ends a failed page before `loadMoreError` is set. (from 5.4)
+
+## 8.2
+
+- `EmptyState` gives its heading `tabIndex={-1}`: the queue's empty-state heading "Queue is clear" (level 2) is the focus target when the queue becomes empty. (from 5.4)
 
 ## 9.1
 
@@ -167,6 +186,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 ## 11.3
 
 - `next.config.ts` exports `withSentryConfig(nextConfig, …)`: wrap the bundle analyzer inside it, `withSentryConfig(withBundleAnalyzer(nextConfig), …)`. The browser SDK (`src/instrumentation-client.ts`) has `browserTracingIntegration` and no Replay, and it is part of the first-load JS of every page. (from 5.1)
+- Scroll profile (owner's choice in 5.4): from about 4,600 loaded queue items on, each page load gives long tasks over 50 ms (about 200 ms at 6,000, up to 530 ms at 7,000), because Apollo reads the whole merged `queue` list two times per page (`diff` → `executeSubSelectedArray`, with the `read` of `relayStylePagination`). The virtualized list itself has none. Find out where the second read comes from and remove it, then measure again and update `docs/quality.md`. Pages that are stored apart in the cache would scale, but break the single-list design of the 6.4 cache helpers: ask the owner first. In a production build the method names in a CPU profile stay readable (`diff`, `readField`). (from 5.4)
 
 ## 11.4
 
