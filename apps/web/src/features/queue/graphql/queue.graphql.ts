@@ -101,3 +101,56 @@ export const QUEUE_META_QUERY = graphql(`
     }
   }
 `);
+
+// The three moderation mutations return the same payload; `useModeration` handles it in one place.
+export const MODERATION_PAYLOAD_FIELDS = graphql(`
+  fragment ModerationPayloadFields on ModerationPayload {
+    batchId
+    results {
+      contentId
+      outcome
+      handledBy {
+        username
+      }
+      content {
+        id
+        status
+      }
+    }
+  }
+`);
+
+export const APPROVE_CONTENT_MUTATION = graphql(`
+  mutation ApproveContent($input: ApproveInput!) {
+    approveContent(input: $input) {
+      ...ModerationPayloadFields
+    }
+  }
+`);
+
+export const REMOVE_CONTENT_MUTATION = graphql(`
+  mutation RemoveContent($input: RemoveInput!) {
+    removeContent(input: $input) {
+      ...ModerationPayloadFields
+    }
+  }
+`);
+
+export const BAN_AUTHOR_MUTATION = graphql(`
+  mutation BanAuthor($input: BanInput!) {
+    banAuthor(input: $input) {
+      ...ModerationPayloadFields
+    }
+  }
+`);
+
+export const UNDO_MODERATION_MUTATION = graphql(`
+  mutation UndoModeration($batchId: ID!) {
+    undoModeration(batchId: $batchId) {
+      batchId
+      restored {
+        ...QueueItemFields
+      }
+    }
+  }
+`);

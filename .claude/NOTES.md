@@ -42,6 +42,8 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - To test the tablet or phone layout, call `mockViewport(width)` of `src/test/viewport.ts` before the render: `matchMedia` then answers the `(width < Nrem)` queries for that width, and `resize(width)` calls the listeners; call `restore()` after the test. Without it, every query is `false`, which is the desktop layout. (from 6.2)
 - The default MSW handler `ContentPreview` serves `buildContentPreview(n)` for a fixture id `content-0000n` and `null` for another id. While a `Sheet` that `?item=` opened is open, Radix hides the list: find it with `{ hidden: true }` (`item-sheet.test.tsx`). (from 6.2)
 - `jsx-a11y/no-noninteractive-tabindex` reports the `tabIndex` line, not the line of the tag: put the `// eslint-disable-next-line` comment inside the tag, above `tabIndex` (`preview-pane.tsx`). (from 6.2)
+- RTL's `act` returns a thenable whose `then` returns nothing: `await expect(act(() => promise)).resolves…` does not wait, and the assertion runs after the test. Wrap it in an async function (`async function finish() { return act(() => done); }`). An async function that returns the promise of a call waits for the call, so a helper that starts a call inside `act` and must return before it ends returns `{ done }` (`start` / `finish` in `use-moderation.test.tsx`). (from 7.1)
+- To delay or record GraphQL requests and still use the default MSW handlers, add a pass-through `api.operation(async (info) => { …; await delay(300); })` with `server.use()` after the test's own handlers: a resolver that returns nothing passes the request on (`serve()` in `use-moderation.test.tsx`). (from 7.1)
 
 ## 2.4
 
@@ -151,6 +153,13 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `useQueueState(items, initialActiveId)` returns `{ activeId, selectedIds, ids, dispatch }`; `ids` is the loaded order. Dispatch `removeItems` with these `ids` before `moderation.*` runs: its optimistic response removes the items from the cache at once, and `ids` must be the order before the removal. `getNextActiveId(ids, removed, activeId)` gives the next active id without a dispatch (for the sheet). An active item that is not removed stays active; a removed active item that is not loaded (a link) gives the first remaining item. `restoreItems` makes the first restored id active and keeps the selection. (from 6.3)
 - `useQueueState` dispatches `itemsChanged` during the render in which `items` change, not in an effect: no frame shows an active id that left the list. An active id that leaves the list gives its place to the item now at its old index, else to the last item (owner's choice in 6.3). (from 6.3)
 - `QueueScreen` shows the empty state "Queue is clear" when `items` is empty, also while `hasNextPage` is true, so `QueueList` does not mount, and its loader row, which loads the next page, does not render. After an action on every loaded item, the screen says "Queue is clear" while more items wait on the server. `removeFromQueue` sets `pageInfo.endCursor` of each list that it changes to its last remaining edge with a cursor (`''` when none); a `fetchMore` with `after: ''` gets the first page and replaces the list. (from 6.4)
+- `useModeration({ queueVariables })` returns a memoized `{ approve(ids), remove(ids, values), ban(ids, values), undoLast(), canUndo }`. The promises never reject: they give `{ ok: true, batchId, results }` or `{ ok: false, error }` (`undoLast`: `{ ok: true, restoredIds }`, `{ ok: false, error }` or `null` for an empty stack), and the hook shows every toast itself. The optimistic response sets the status of the items (`APPROVED` / `REMOVED`) at once, so the preview footer `fieldset` of the active item is disabled until the screen shows the next item. (from 7.1)
+- The Undo of a success toast undoes the batch of that toast, not the newest one (owner's choice in 7.1); `z` (`undoLast`) undoes the newest. The undo stack lives in the hook of the screen, so it is lost when the moderator opens another page (owner's choice in 7.1). (from 7.1)
+
+## 7.3
+
+- The default MSW handlers serve the four mutations: a fixture id (`content-0000n`) is `APPLIED`, another id is `NOT_FOUND`; the batch id names the applied ids (`batch:content-00001,content-00002`, `null` when nothing applied), and `UndoModeration` of such a batch returns its fixture items as pending. `buildModerationPayload(ids, status)` and `buildUndoPayload(batchId)` of `src/test/fixtures/queue.ts` build these payloads for a test's own handler. (from 7.1)
+- Toast texts of `useModeration`: success "Approved" / "Approved 3 items" / "Removed 2 items" / "Banned user_3" / "Banned 2 authors" with "Press Z to undo." (shortcuts off: "Select Undo to revert.") and Undo; warning "2 items were already handled by mod_birch."; error "Couldn't approve 1 item." + "It's back in the queue." with Retry; undo "Undone" + "1 item is back in the queue."; undo errors `Couldn't undo "Approved".` + the reason (Retry only for a network or unexpected error). (from 7.1)
 
 ## 7.4
 
@@ -174,6 +183,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `EmptyState` gives its heading `tabIndex={-1}`: the queue's empty-state heading "Queue is clear" (level 2) is the focus target when the queue becomes empty. (from 5.4)
 - Clear filters of the empty state goes away after the click, and the focus falls to `body`. The chips and Clear all of the toolbar move the focus themselves (`FilterChips`): `focusFilters()` of `queue-toolbar.tsx` focuses the first visible filter control (Reason from `md`, Filters below). (from 6.1)
+- Undo puts the items back into the list at once, from the snapshots of the batch, but `undoLast()` resolves only after the response, with `restoredIds`. The hook shows the toast "Undone" + "1 item is back in the queue.", so do not announce the undo again through the Announcer. A failed action or undo shows an error toast and changes no focus. (from 7.1)
 
 ## 8.3
 
@@ -182,6 +192,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 ## 9.1
 
 - `removeInputSchema` and `banInputSchema` turn a missing, null or blank `messageToUser` into `null`. `banInputSchema` requires `durationDays` (`null` = permanent): `toBanInput` must always set it. (from 3.2)
+- `useModeration` spreads the values into the mutation input (`{ contentIds, ...values }`): `toRemoveInput` / `toBanInput` must give only the fields of `RemoveInput` / `BanInput`. (from 7.1)
 
 ## 9.2
 
@@ -197,6 +208,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `modLog` filters `from <= createdAt < to`: `from` is inclusive, `to` exclusive. For a date range from `<input type="date">`, send the start of the first day as `from` and the start of the day after the last day as `to`. (from 3.4)
 - `filter.search` is trimmed; a blank search filters nothing. Over 100 characters after trimming gives `BAD_USER_INPUT` with `fieldErrors['filter.search']`, so give the input `maxLength={100}`. `%`, `_` and `\` are plain characters. (from 3.4)
+- An action evicts the cached `modLog` and `queueHealth` with its response; an undo evicts nothing (as in the plan of 7.1), so after an undo a cached mod log shows the batch without "Undone" until its refetch returns. (from 7.1)
 
 ## 10.2
 

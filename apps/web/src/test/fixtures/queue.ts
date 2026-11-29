@@ -1,7 +1,10 @@
 import type {
   ContentPreviewFieldsFragment,
+  ContentStatus,
+  ModerationPayloadFieldsFragment,
   QueueItemFieldsFragment,
   QueueQuery,
+  UndoModerationMutation,
 } from '@/gql/graphql';
 
 // The API sends `__typename` on every object, and the Apollo cache needs it to store them, but
@@ -162,4 +165,55 @@ export function buildQueuePage(
     },
     totalCount: total,
   };
+}
+
+const BATCH_PREFIX = 'batch:';
+
+/**
+ * The `ModerationPayloadFields` data of a command on the given ids, as the API sends it: a fixture
+ * item is APPLIED and gets `status`, another id is NOT_FOUND. The MSW handlers keep no state, so
+ * the batch id names the applied ids for `buildUndoPayload`; it is null when nothing applied.
+ */
+export function buildModerationPayload(
+  contentIds: readonly string[],
+  status: ContentStatus,
+): ModerationPayloadFieldsFragment {
+  const results = contentIds.map((contentId) =>
+    fixtureItemNumber(contentId) === null
+      ? {
+          __typename: 'ModerationItemResult',
+          contentId,
+          outcome: 'NOT_FOUND' as const,
+          handledBy: null,
+          content: null,
+        }
+      : {
+          __typename: 'ModerationItemResult',
+          contentId,
+          outcome: 'APPLIED' as const,
+          handledBy: null,
+          content: { __typename: 'Content', id: contentId, status },
+        },
+  );
+  const appliedIds = results
+    .filter((result) => result.outcome === 'APPLIED')
+    .map((result) => result.contentId);
+  const payload = {
+    __typename: 'ModerationPayload',
+    batchId: appliedIds.length > 0 ? `${BATCH_PREFIX}${appliedIds.join(',')}` : null,
+    results,
+  };
+  return payload;
+}
+
+/** The `UndoModeration` data of a batch of `buildModerationPayload`: its items, pending again. */
+export function buildUndoPayload(batchId: string): UndoModerationMutation['undoModeration'] {
+  if (!batchId.startsWith(BATCH_PREFIX)) throw new Error(`Not a fixture batch: ${batchId}`);
+  const numbers = batchId.slice(BATCH_PREFIX.length).split(',').map(fixtureItemNumber);
+  const payload = {
+    __typename: 'UndoPayload',
+    batchId,
+    restored: numbers.flatMap((n) => (n === null ? [] : [numberedItem(n)])),
+  };
+  return payload;
 }

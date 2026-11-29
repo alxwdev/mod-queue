@@ -1,0 +1,335 @@
+import {
+  type ApolloCache,
+  type ApolloClient,
+  CombinedGraphQLErrors,
+  type ErrorLike,
+} from '@apollo/client';
+import { toErrorLike } from '@apollo/client/errors';
+import { useApolloClient } from '@apollo/client/react';
+import { UNDO_WINDOW_MS } from '@modqueue/shared';
+import { useEffect, useMemo, useRef } from 'react';
+import { useToast } from '@/components/ui/toast';
+import {
+  APPROVE_CONTENT_MUTATION,
+  BAN_AUTHOR_MUTATION,
+  REMOVE_CONTENT_MUTATION,
+  UNDO_MODERATION_MUTATION,
+} from '@/features/queue/graphql/queue.graphql';
+import { type UndoEntry, useUndoStack } from '@/features/queue/hooks/use-undo-stack';
+import {
+  evictQueueAggregates,
+  readQueueItems,
+  removeFromQueue,
+  restoreToQueue,
+} from '@/features/queue/lib/queue-cache';
+import { useSettings } from '@/features/settings/use-settings';
+import type {
+  ContentStatus,
+  ModerationPayloadFieldsFragment,
+  QueueItemFieldsFragment,
+  QueueQueryVariables,
+  UndoModerationMutation,
+} from '@/gql/graphql';
+import { formatCount } from '@/lib/format/number';
+
+// Task 9.1 replaces these two with the types of the shared form schema.
+export type RemoveFormValues = { removalReasonId: string; messageToUser?: string | null };
+export type BanFormValues = RemoveFormValues & { durationDays: number | null };
+
+type ModerationPayload = ModerationPayloadFieldsFragment;
+
+export type ModerationResult =
+  | { ok: true; batchId: string | null; results: ModerationPayload['results'] }
+  | { ok: false; error: ErrorLike };
+
+export type UndoResult = { ok: true; restoredIds: string[] } | { ok: false; error: ErrorLike };
+
+type Command =
+  | { kind: 'approve'; ids: readonly string[] }
+  | { kind: 'remove'; ids: readonly string[]; values: RemoveFormValues }
+  | { kind: 'ban'; ids: readonly string[]; values: BanFormValues };
+
+// The batch id of the optimistic response; the server's results always carry a real one or null.
+const OPTIMISTIC_BATCH_ID = 'optimistic';
+
+const statusAfter: Record<Command['kind'], ContentStatus> = {
+  approve: 'APPROVED',
+  remove: 'REMOVED',
+  ban: 'REMOVED',
+};
+
+// The API refuses these undos for good, so a retry cannot help.
+const undoRefusals: Record<string, string> = {
+  UNDO_EXPIRED: `The ${UNDO_WINDOW_MS / 60_000}-minute undo window has passed.`,
+  FORBIDDEN: 'Only the moderator who made it can undo it.',
+  NOT_FOUND: 'It was already undone.',
+};
+
+const listFormat = new Intl.ListFormat('en-US');
+
+function optimisticPayload(command: Command): ModerationPayload {
+  // The cache needs the type names to store the objects; the generated types leave them out.
+  const payload = {
+    __typename: 'ModerationPayload',
+    batchId: OPTIMISTIC_BATCH_ID,
+    results: command.ids.map((contentId) => ({
+      __typename: 'ModerationItemResult',
+      contentId,
+      outcome: 'APPLIED' as const,
+      handledBy: null,
+      content: { __typename: 'Content', id: contentId, status: statusAfter[command.kind] },
+    })),
+  };
+  return payload;
+}
+
+// Runs for the optimistic response (every item APPLIED) and again for the server's results.
+function updateQueue(cache: ApolloCache, payload: ModerationPayload | undefined) {
+  if (!payload) return;
+  removeFromQueue(
+    cache,
+    payload.results
+      .filter((result) => result.outcome !== 'NOT_FOUND')
+      .map((result) => result.contentId),
+  );
+  if (payload.batchId !== OPTIMISTIC_BATCH_ID) evictQueueAggregates(cache);
+}
+
+// With the app's error policy ('none'), a mutation without data rejects; the type allows `undefined`
+// because a client can set another policy.
+function dataOf<T>(data: T | undefined): T {
+  if (data === undefined) throw new Error('The mutation returned no data.');
+  return data;
+}
+
+async function sendCommand(client: ApolloClient, command: Command): Promise<ModerationPayload> {
+  const contentIds = [...command.ids];
+  const optimistic = optimisticPayload(command);
+  switch (command.kind) {
+    case 'approve': {
+      const { data } = await client.mutate({
+        mutation: APPROVE_CONTENT_MUTATION,
+        variables: { input: { contentIds } },
+        optimisticResponse: { approveContent: optimistic },
+        update: (cache, result) => updateQueue(cache, result.data?.approveContent),
+      });
+      return dataOf(data).approveContent;
+    }
+    case 'remove': {
+      const { data } = await client.mutate({
+        mutation: REMOVE_CONTENT_MUTATION,
+        variables: { input: { contentIds, ...command.values } },
+        optimisticResponse: { removeContent: optimistic },
+        update: (cache, result) => updateQueue(cache, result.data?.removeContent),
+      });
+      return dataOf(data).removeContent;
+    }
+    case 'ban': {
+      const { data } = await client.mutate({
+        mutation: BAN_AUTHOR_MUTATION,
+        variables: { input: { contentIds, ...command.values } },
+        optimisticResponse: { banAuthor: optimistic },
+        update: (cache, result) => updateQueue(cache, result.data?.banAuthor),
+      });
+      return dataOf(data).banAuthor;
+    }
+  }
+}
+
+function optimisticUndo(entry: UndoEntry): UndoModerationMutation {
+  // The snapshots are cache objects with their type names; a spread keeps them.
+  const data = {
+    undoModeration: {
+      __typename: 'UndoPayload',
+      batchId: entry.batchId,
+      restored: entry.items.map((item) => ({ ...item, status: 'PENDING' as const })),
+    },
+  };
+  return data;
+}
+
+function successLabel(
+  kind: Command['kind'],
+  appliedCount: number,
+  items: readonly QueueItemFieldsFragment[],
+) {
+  if (kind === 'ban') {
+    const authors = new Map(items.map((item) => [item.author.id, item.author.username]));
+    const [onlyAuthor] = authors.values();
+    return authors.size === 1 && onlyAuthor
+      ? `Banned ${onlyAuthor}`
+      : `Banned ${formatCount(authors.size, 'author')}`;
+  }
+  const verb = kind === 'approve' ? 'Approved' : 'Removed';
+  return appliedCount === 1 ? verb : `${verb} ${formatCount(appliedCount, 'item')}`;
+}
+
+function failureTitle({ kind, ids }: Command) {
+  const items = formatCount(ids.length, 'item');
+  if (kind === 'ban')
+    return `Couldn't ban the ${ids.length === 1 ? 'author' : 'authors'} of ${items}.`;
+  return `Couldn't ${kind} ${items}.`;
+}
+
+function alreadyHandledMessage(results: ModerationPayload['results']) {
+  const count = formatCount(results.length, 'item');
+  const verb = results.length === 1 ? 'was' : 'were';
+  const usernames = results.map((result) => result.handledBy?.username);
+  // An item can be handled without an action that names a moderator (`handledBy` is null).
+  const by = usernames.every((username) => username !== undefined)
+    ? ` by ${listFormat.format(new Set(usernames))}`
+    : '';
+  return `${count} ${verb} already handled${by}.`;
+}
+
+function errorCode(error: unknown) {
+  if (!CombinedGraphQLErrors.is(error)) return undefined;
+  return String(error.errors[0]?.extensions?.code);
+}
+
+type ModerationContext = {
+  client: ApolloClient;
+  toast: ReturnType<typeof useToast>;
+  undoStack: Pick<ReturnType<typeof useUndoStack>, 'push' | 'take'>;
+  shortcutsEnabled: boolean;
+  /** A ref: an undo from an older toast must restore into the list on screen now. */
+  queueVariables: { readonly current: QueueQueryVariables };
+};
+
+// Module functions, not hook callbacks: a Retry calls the function that showed it.
+
+async function undoEntry(context: ModerationContext, entry: UndoEntry): Promise<UndoResult> {
+  const { client, toast } = context;
+  try {
+    const { data } = await client.mutate({
+      mutation: UNDO_MODERATION_MUTATION,
+      variables: { batchId: entry.batchId },
+      // From the snapshots, not the cache: `gc()` dropped the items that no list holds.
+      optimisticResponse: optimisticUndo(entry),
+      update: (cache, result) => {
+        if (!result.data) return;
+        restoreToQueue(
+          cache,
+          context.queueVariables.current,
+          result.data.undoModeration.restored,
+          new Date(),
+        );
+      },
+    });
+    const restoredIds = dataOf(data).undoModeration.restored.map((item) => item.id);
+    const verb = restoredIds.length === 1 ? 'is' : 'are';
+    toast.show({
+      title: 'Undone',
+      description: `${formatCount(restoredIds.length, 'item')} ${verb} back in the queue.`,
+      variant: 'success',
+    });
+    return { ok: true, restoredIds };
+  } catch (error) {
+    const refusal = undoRefusals[errorCode(error) ?? ''];
+    toast.show({
+      title: `Couldn't undo "${entry.label}".`,
+      description: refusal ?? 'Check your connection, then retry.',
+      variant: 'danger',
+      action: refusal
+        ? undefined
+        : { label: 'Retry', onClick: () => void undoEntry(context, entry) },
+    });
+    return { ok: false, error: toErrorLike(error) };
+  }
+}
+
+function undoBatch(context: ModerationContext, batchId: string) {
+  // Nothing to do when Z undid the batch already, or the moderator changed.
+  const entry = context.undoStack.take(batchId);
+  if (entry) void undoEntry(context, entry);
+}
+
+async function runCommand(context: ModerationContext, command: Command): Promise<ModerationResult> {
+  const { client, toast } = context;
+  // Before the mutation: its optimistic response takes the items out of the lists, and `gc()`
+  // drops them from the cache after the response.
+  const snapshots = readQueueItems(client.cache, command.ids);
+  let payload: ModerationPayload;
+  try {
+    payload = await sendCommand(client, command);
+  } catch (error) {
+    // Apollo has dropped the optimistic layer, so the items are in the lists again.
+    toast.show({
+      title: failureTitle(command),
+      description:
+        command.ids.length === 1 ? "It's back in the queue." : "They're back in the queue.",
+      variant: 'danger',
+      action: { label: 'Retry', onClick: () => void runCommand(context, command) },
+    });
+    return { ok: false, error: toErrorLike(error) };
+  }
+
+  const { batchId, results } = payload;
+  const appliedIds = new Set(
+    results.filter((result) => result.outcome === 'APPLIED').map((result) => result.contentId),
+  );
+  if (batchId !== null && appliedIds.size > 0) {
+    const items = snapshots.filter((item) => appliedIds.has(item.id));
+    const label = successLabel(command.kind, appliedIds.size, items);
+    context.undoStack.push({ batchId, items, label });
+    toast.show({
+      title: label,
+      description: context.shortcutsEnabled ? 'Press Z to undo.' : 'Select Undo to revert.',
+      variant: 'success',
+      action: { label: 'Undo', onClick: () => undoBatch(context, batchId) },
+    });
+  }
+
+  const alreadyHandled = results.filter((result) => result.outcome === 'ALREADY_HANDLED');
+  if (alreadyHandled.length > 0) {
+    toast.show({ title: alreadyHandledMessage(alreadyHandled), variant: 'warning' });
+  }
+
+  const notFoundIds = results
+    .filter((result) => result.outcome === 'NOT_FOUND')
+    .map((result) => result.contentId);
+  if (notFoundIds.length > 0 && process.env.NODE_ENV === 'development') {
+    // The API does not know the items (a demo reset, or reported in the future): nothing to tell.
+    console.warn('Moderation skipped items that do not exist:', notFoundIds);
+  }
+
+  return { ok: true, batchId, results };
+}
+
+/**
+ * Approves, removes and bans queue items optimistically, with toasts, Retry and an undo stack;
+ * undo puts the items back into the queue list of `queueVariables`.
+ */
+export function useModeration({ queueVariables }: { queueVariables: QueueQueryVariables }) {
+  const client = useApolloClient();
+  const toast = useToast();
+  const { shortcutsEnabled } = useSettings();
+  const { canUndo, push, pop, take } = useUndoStack();
+
+  const queueVariablesRef = useRef(queueVariables);
+  useEffect(() => {
+    queueVariablesRef.current = queueVariables;
+  });
+
+  return useMemo(() => {
+    const context: ModerationContext = {
+      client,
+      toast,
+      undoStack: { push, take },
+      shortcutsEnabled,
+      queueVariables: queueVariablesRef,
+    };
+    return {
+      approve: (ids: readonly string[]) => runCommand(context, { kind: 'approve', ids }),
+      remove: (ids: readonly string[], values: RemoveFormValues) =>
+        runCommand(context, { kind: 'remove', ids, values }),
+      ban: (ids: readonly string[], values: BanFormValues) =>
+        runCommand(context, { kind: 'ban', ids, values }),
+      undoLast: async (): Promise<UndoResult | null> => {
+        const entry = pop();
+        return entry ? undoEntry(context, entry) : null;
+      },
+      canUndo,
+    };
+  }, [client, toast, push, pop, take, shortcutsEnabled, canUndo]);
+}
