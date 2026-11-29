@@ -46,6 +46,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - To delay or record GraphQL requests and still use the default MSW handlers, add a pass-through `api.operation(async (info) => { …; await delay(300); })` with `server.use()` after the test's own handlers: a resolver that returns nothing passes the request on (`serve()` in `use-moderation.test.tsx`). (from 7.1)
 - In Playwright, the queue listbox has no height of its own (its rows are positioned absolutely), so `getByRole('listbox').waitFor()` times out: wait for its first option. While a Radix dialog or sheet is open, a toast is `aria-hidden`: find its buttons with `includeHidden: true`; the mouse still reaches them. (from 7.2)
 - In Jest, while a Radix dialog or sheet is open, the toast region is hidden, and RTL computes no accessible name for a hidden element: `getByRole('region', { name: 'Notifications (F8)', hidden: true })` finds nothing. Find a toast as a list item with `{ hidden: true }` (`queryToast` in `queue-screen.actions.test.tsx`). Before a slow check with a toast open, such as `axe`, wait for the Radix announcement (a `status` with the toast's text), or its next-frame update runs outside `act` and React warns. (from 7.3)
+- `pnpm dev` once served CSS without a Tailwind class from the second of two quick edits (`w-2/5`), also after a page reload. If a new utility class has no effect in the browser, look for it in the served CSS and restart `pnpm dev`. (from 7.5)
 
 ## 2.4
 
@@ -187,6 +188,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - A link to an item that is not loaded keeps that item active, also after the list loads (owner's choice in 6.3): the desktop preview shows it, no row is highlighted, and the first row is the tab stop. Without `?item=`, the first item becomes active when the queue loads. (from 6.3)
 - The item sheet traps the focus, and while it is open Radix hides the toast from screen readers: after an action in the sheet, the keyboard reaches the toast's Undo only after `Esc` and `F8`. `z` must work inside the sheet (`data-hotkeys-scope="queue"`) (owner's choice in 7.2). (from 7.2)
 - The `useHotkeys` ids of the queue are `next` (j), `previous` (k), `toggleSelect` (x), `approve`, `remove`, `ban` and `undo`; only `next` and `previous` repeat while the key is held. `listNavigation`, `listToggleSelect`, `open` and `escape` are listbox keys: they are in the registry for the help dialog, so handle them in the listbox `onKeyDown`. The hook skips an event that a component has already prevented, and keys inside a menu (owner's choice in 7.4). (from 7.4)
+- `AppShell` opens the shortcuts dialog on `?` with its own `useHotkeys({ help })`: `use-queue-shortcuts.ts` must not handle `help`. (from 7.5)
 
 ## 8.2
 
@@ -204,6 +206,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 ## 8.4
 
 - NVDA check: while the item sheet is open, Radix sets `aria-hidden` on the toast region. Check that the toast after an action in the sheet is spoken, and that `z` undoes there (owner's choice in 7.2). (from 7.2)
+- `?` opens the shortcuts dialog only when the test renders `AppShell`, which owns the `help` handler; `QueueScreen` alone ignores `?`. After `Esc`, the focus returns to the element that had it when `?` was pressed (owner's choice in 7.5); Radix moves it in a timeout, so check it inside `waitFor`. The dialog and the header button both have the name "Keyboard shortcuts"; a test that renders `AppShell` needs the `ModeratorSwitcher` handler and the `usePathname` mock (`shortcuts-dialog.test.tsx`). (from 7.5)
 
 ## 9.1
 
