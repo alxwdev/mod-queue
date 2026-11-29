@@ -160,6 +160,28 @@ describe('QueueScreen actions', () => {
     expect(mock.variablesOf('UndoModeration')).toEqual([{ batchId: 'batch:content-00002' }]);
   });
 
+  it('approve and undo of an item that is not loaded change the size of the queue', async () => {
+    serve();
+    const user = userEvent.setup();
+    // The first page has items 1–50: item 81 sorts after them, and the next page would bring it.
+    renderWithProviders(<QueueScreen />, { route: '/queue?item=content-00081' });
+    await screen.findByText('120 reports');
+    await findPreview('Post 81');
+
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+
+    // Before the response.
+    expect(await screen.findByText('119 reports')).toBeInTheDocument();
+    const approved = await findToast('Approved');
+    expect(screen.getByText('119 reports')).toBeInTheDocument();
+
+    await user.click(within(approved).getByRole('button', { name: 'Undo' }));
+
+    expect(await screen.findByText('120 reports')).toBeInTheDocument();
+    await findToast('Undone');
+    expect(screen.getByText('120 reports')).toBeInTheDocument();
+  });
+
   it('warns when another moderator has already handled the item', async () => {
     serve(
       api.mutation('ApproveContent', () =>
