@@ -42,6 +42,11 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - To test the tablet or phone layout, call `mockViewport(width)` of `src/test/viewport.ts` before the render: `matchMedia` then answers the `(width < Nrem)` queries for that width, and `resize(width)` calls the listeners; call `restore()` after the test. Without it, every query is `false`, which is the desktop layout. (from 6.2)
 - The default MSW handler `ContentPreview` serves `buildContentPreview(n)` for a fixture id `content-0000n` and `null` for another id. While a `Sheet` that `?item=` opened is open, Radix hides the list: find it with `{ hidden: true }` (`item-sheet.test.tsx`). (from 6.2)
 - `jsx-a11y/no-noninteractive-tabindex` reports the `tabIndex` line, not the line of the tag: put the `// eslint-disable-next-line` comment inside the tag, above `tabIndex` (`preview-pane.tsx`). (from 6.2)
+- RTL's `act` returns a thenable whose `then` returns nothing: `await expect(act(() => promise)).resolves…` does not wait, and the assertion runs after the test. Wrap it in an async function (`async function finish() { return act(() => done); }`). An async function that returns the promise of a call waits for the call, so a helper that starts a call inside `act` and must return before it ends returns `{ done }` (`start` / `finish` in `use-moderation.test.tsx`). (from 7.1)
+- To delay or record GraphQL requests and still use the default MSW handlers, add a pass-through `api.operation(async (info) => { …; await delay(300); })` with `server.use()` after the test's own handlers: a resolver that returns nothing passes the request on (`serve()` in `use-moderation.test.tsx`). (from 7.1)
+- In Playwright, the queue listbox has no height of its own (its rows are positioned absolutely), so `getByRole('listbox').waitFor()` times out: wait for its first option. While a Radix dialog or sheet is open, a toast is `aria-hidden`: find its buttons with `includeHidden: true`; the mouse still reaches them. (from 7.2)
+- In Jest, while a Radix dialog or sheet is open, the toast region is hidden, and RTL computes no accessible name for a hidden element: `getByRole('region', { name: 'Notifications (F8)', hidden: true })` finds nothing. Find a toast as a list item with `{ hidden: true }` (`queryToast` in `queue-screen.actions.test.tsx`). Before a slow check with a toast open, such as `axe`, wait for the Radix announcement (a `status` with the toast's text), or its next-frame update runs outside `act` and React warns. (from 7.3)
+- `pnpm dev` once served CSS without a Tailwind class from the second of two quick edits (`w-2/5`), also after a page reload. If a new utility class has no effect in the browser, look for it in the served CSS and restart `pnpm dev`. (from 7.5)
 
 ## 2.4
 
@@ -151,15 +156,27 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `useQueueState(items, initialActiveId)` returns `{ activeId, selectedIds, ids, dispatch }`; `ids` is the loaded order. Dispatch `removeItems` with these `ids` before `moderation.*` runs: its optimistic response removes the items from the cache at once, and `ids` must be the order before the removal. `getNextActiveId(ids, removed, activeId)` gives the next active id without a dispatch (for the sheet). An active item that is not removed stays active; a removed active item that is not loaded (a link) gives the first remaining item. `restoreItems` makes the first restored id active and keeps the selection. (from 6.3)
 - `useQueueState` dispatches `itemsChanged` during the render in which `items` change, not in an effect: no frame shows an active id that left the list. An active id that leaves the list gives its place to the item now at its old index, else to the last item (owner's choice in 6.3). (from 6.3)
 - `QueueScreen` shows the empty state "Queue is clear" when `items` is empty, also while `hasNextPage` is true, so `QueueList` does not mount, and its loader row, which loads the next page, does not render. After an action on every loaded item, the screen says "Queue is clear" while more items wait on the server. `removeFromQueue` sets `pageInfo.endCursor` of each list that it changes to its last remaining edge with a cursor (`''` when none); a `fetchMore` with `after: ''` gets the first page and replaces the list. (from 6.4)
+- `useModeration({ queueVariables })` returns a memoized `{ approve(ids), remove(ids, values), ban(ids, values), undoLast(), canUndo }`. The promises never reject: they give `{ ok: true, batchId, results }` or `{ ok: false, error }` (`undoLast`: `{ ok: true, restoredIds }`, `{ ok: false, error }` or `null` for an empty stack), and the hook shows every toast itself. The optimistic response sets the status of the items (`APPROVED` / `REMOVED`) at once, so the preview footer `fieldset` of the active item is disabled until the screen shows the next item. (from 7.1)
+- The Undo of a success toast undoes the batch of that toast, not the newest one (owner's choice in 7.1); `z` (`undoLast`) undoes the newest. The undo stack lives in the hook of the screen, so it is lost when the moderator opens another page (owner's choice in 7.1). (from 7.1)
+
+## 7.3
+
+- The default MSW handlers serve the four mutations: a fixture id (`content-0000n`) is `APPLIED`, another id is `NOT_FOUND`; the batch id names the applied ids (`batch:content-00001,content-00002`, `null` when nothing applied), and `UndoModeration` of such a batch returns its fixture items as pending. `buildModerationPayload(ids, status)` and `buildUndoPayload(batchId)` of `src/test/fixtures/queue.ts` build these payloads for a test's own handler. (from 7.1)
+- Toast texts of `useModeration`: success "Approved" / "Approved 3 items" / "Removed 2 items" / "Banned user_3" / "Banned 2 authors" with "Press Z to undo." (shortcuts off: "Select Undo to revert.") and Undo; warning "2 items were already handled by mod_birch."; error "Couldn't approve 1 item." + "It's back in the queue." with Retry; undo "Undone" + "1 item is back in the queue."; undo errors `Couldn't undo "Approved".` + the reason (Retry only for a network or unexpected error). (from 7.1)
+- `runCommand('approve', ids)` of `queue-screen.tsx` serves both bars: the preview footer (the inline preview on desktop, the sheet below it) approves the item that it shows, the bulk bar (the group "Bulk actions") the selection in list order. Both have an Approve button: query inside the group or the preview. Select rows with the `queue-row-checkbox` test id; `bulk-bar.test.tsx` serves a whole queue in one page (`serveWholeQueue(size)`). (from 7.2)
+- While the bulk bar shows, the count ("120 reports") and the filters stay in the DOM (CSS hides them from md), so jsdom still finds them. After an action in the sheet, `sheetSwap` shows the next item before `?item=` changes; the Jest mock of `useSearchParams` reads the URL at each render, so a test sees the next item at the render after the click. (from 7.2)
 
 ## 7.4
 
 - `useSettings()` of `features/settings/use-settings.ts` returns `{ shortcutsEnabled, theme, updateSettings(patch) }`; the settings are saved in localStorage under `modqueue:settings`. (from 4.4)
+- `action-bar.tsx` writes the `aria-keyshortcuts` values `A`, `R` and `B` itself (the form of the WAI-ARIA 1.2 examples: an uppercase letter; `Escape` for `Esc`) and leaves them out while shortcuts are off: make the registry their source. The bulk bar uses the same `ActionBar`. (from 7.2)
 
 ## 7.5
 
 - `SettingsMenu` is a `DropdownMenu` with one `DropdownMenuCheckboxItem` "Single-key shortcuts" (owner's choice in 4.4); add the item that opens the dialog there. The item closes the menu when it is selected (Radix default). (from 4.4)
 - At 320 px the header has about 10 px free. A header button "Keyboard shortcuts" next to the switcher must be an `IconButton` (32 px), and the switcher then cuts "mod_aurora" with an ellipsis; check the header at 320 px. (from 4.4)
+- `useHotkeys({ help: … })` opens the dialog on `?`; `help` is single-key, so the setting turns it off. The hook ignores keys inside a `[role="dialog"]` without `data-hotkeys-scope="queue"`, so `?` does nothing while the shortcuts dialog is open. Each `useHotkeys` call adds its own `keydown` listener and does not call `preventDefault`. (from 7.4)
+- `SHORTCUTS` entries are `{ id, keys, label, group, singleKey }`; `keys` are `KeyboardEvent.key` values (`'j'`, `'?'`, `'ArrowDown'`, `' '`, `'Escape'`; the dialog row has `'Control+Enter'` and `'Meta+Enter'`), so the dialog needs its own display names (↓, Space, Esc, Ctrl/⌘ + Enter). `j` and `k` are two entries (owner's choice in 7.4); the groups are `navigation`, `selection`, `actions` and `general`. `getAriaKeyShortcuts('help')` gives `Shift+/`, because WAI-ARIA names the key that types `?`. `ShortcutHint` takes only single-key ids and renders nothing while shortcuts are off. (from 7.4)
 
 ## 8.1
 
@@ -169,24 +186,40 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - Only the sheet (tablet and phone) writes `?item=` in 6.2. On desktop a `?item=` from a link stays after another row is clicked, and a resize to tablet then opens the sheet for the item of the URL: mirroring the active item to the URL fixes both. Below desktop the URL already holds the open item: mirror only on desktop. (from 6.2)
 - `move` and `moveTo` take the `ids` of `useQueueState`. `move` stops at the ends; without an active item, or with an active item that is not loaded, it goes to the first item. `moveTo` on an empty list sets no active item. (from 6.3)
 - A link to an item that is not loaded keeps that item active, also after the list loads (owner's choice in 6.3): the desktop preview shows it, no row is highlighted, and the first row is the tab stop. Without `?item=`, the first item becomes active when the queue loads. (from 6.3)
+- The item sheet traps the focus, and while it is open Radix hides the toast from screen readers: after an action in the sheet, the keyboard reaches the toast's Undo only after `Esc` and `F8`. `z` must work inside the sheet (`data-hotkeys-scope="queue"`) (owner's choice in 7.2). (from 7.2)
+- The `useHotkeys` ids of the queue are `next` (j), `previous` (k), `toggleSelect` (x), `approve`, `remove`, `ban` and `undo`; only `next` and `previous` repeat while the key is held. `listNavigation`, `listToggleSelect`, `open` and `escape` are listbox keys: they are in the registry for the help dialog, so handle them in the listbox `onKeyDown`. The hook skips an event that a component has already prevented, and keys inside a menu (owner's choice in 7.4). (from 7.4)
+- `AppShell` opens the shortcuts dialog on `?` with its own `useHotkeys({ help })`: `use-queue-shortcuts.ts` must not handle `help`. (from 7.5)
 
 ## 8.2
 
 - `EmptyState` gives its heading `tabIndex={-1}`: the queue's empty-state heading "Queue is clear" (level 2) is the focus target when the queue becomes empty. (from 5.4)
 - Clear filters of the empty state goes away after the click, and the focus falls to `body`. The chips and Clear all of the toolbar move the focus themselves (`FilterChips`): `focusFilters()` of `queue-toolbar.tsx` focuses the first visible filter control (Reason from `md`, Filters below). (from 6.1)
+- Undo puts the items back into the list at once, from the snapshots of the batch, but `undoLast()` resolves only after the response, with `restoredIds`. The hook shows the toast "Undone" + "1 item is back in the queue.", so do not announce the undo again through the Announcer. A failed action or undo shows an error toast and changes no focus. (from 7.1)
+- After an action the focused button unmounts and the focus falls to `body`: the desktop preview remounts for the next item (`key={activeId}`), the bulk bar goes away with its buttons, and the sheet closes after the last item. `runCommand` computes the next active id with `getNextActiveId` before `removeItems`. Clear of the bulk bar already moves the focus to the select-all checkbox (`selectAllRef` in `queue-screen.tsx`). (from 7.2)
 
 ## 8.3
 
 - `selectAll(ids, limit)` replaces the selection with the first `limit` ids. When those ids are all selected already, it clears the whole selection, also the ids beyond the limit. (from 6.3)
+- The select-all checkbox is `SelectAllCheckbox` of `bulk-bar.tsx` (`selectAll` with `MAX_BULK_IDS`); the count "12 selected" is in `BulkBar`, the place for "200 selected (max per action)". Row clicks can still select more than 200 items: the API then rejects the bulk approve, and the error toast offers a Retry that fails again. (from 7.2)
+- Below md, CSS hides the row checkbox area, the select-all checkbox and the bulk bar: phone has no bulk selection (owner's choice in 7.2, backlog N4). If `x` and `Space` select on phone, nothing there shows the selection. (from 7.2)
+
+## 8.4
+
+- NVDA check: while the item sheet is open, Radix sets `aria-hidden` on the toast region. Check that the toast after an action in the sheet is spoken, and that `z` undoes there (owner's choice in 7.2). (from 7.2)
+- `?` opens the shortcuts dialog only when the test renders `AppShell`, which owns the `help` handler; `QueueScreen` alone ignores `?`. After `Esc`, the focus returns to the element that had it when `?` was pressed (owner's choice in 7.5); Radix moves it in a timeout, so check it inside `waitFor`. The dialog and the header button both have the name "Keyboard shortcuts"; a test that renders `AppShell` needs the `ModeratorSwitcher` handler and the `usePathname` mock (`shortcuts-dialog.test.tsx`). (from 7.5)
 
 ## 9.1
 
 - `removeInputSchema` and `banInputSchema` turn a missing, null or blank `messageToUser` into `null`. `banInputSchema` requires `durationDays` (`null` = permanent): `toBanInput` must always set it. (from 3.2)
+- `useModeration` spreads the values into the mutation input (`{ contentIds, ...values }`): `toRemoveInput` / `toBanInput` must give only the fields of `RemoveInput` / `BanInput`. (from 7.1)
 
 ## 9.2
 
 - `message-preview.tsx`: fill `{{duration}}` with `formatBanDuration(durationDays)` of `@modqueue/shared` only in ban mode, as the API does. In remove mode the API leaves `{{duration}}` as it is. `{{community}}` is the community name, `{{reason}}` the title of the removal reason. (from 3.2)
 - `Dialog` renders `footer` outside its `children`: a submit button in the footer needs `form={formId}` of the form in the body. `Dialog` passes `onCloseAutoFocus` through, so `focusAfterDialog` runs there after `event.preventDefault()`. On open, Radix focuses the first control of the body; the Close button is the last control. (from 4.2)
+- Remove… and Ban… of `action-bar.tsx` are `aria-disabled` with the tooltip "Available after task 9.2": remove both, give `ActionBar` the handlers, and extend `runCommand` of `queue-screen.tsx`, which takes only `'approve'`. (from 7.2)
+- The toasts (bottom right from md, `components/ui/toast.tsx`) cover Remove… and Ban… of the preview footer at 1024–1280 px and on tablet for the 5 s of a toast: move the toasts above the footer (owner's choice in 7.2). On phone they sit above the bottom bar. (from 7.2)
+- The registry entry `submit` (`Control+Enter`, `Meta+Enter`) is for the help dialog only: `useHotkeys` ignores keys with Ctrl or Meta and keys inside a dialog without `data-hotkeys-scope="queue"`, so the moderation dialog handles `Ctrl/⌘ + Enter` itself. (from 7.4)
 
 ## 9.3
 
@@ -197,6 +230,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `modLog` filters `from <= createdAt < to`: `from` is inclusive, `to` exclusive. For a date range from `<input type="date">`, send the start of the first day as `from` and the start of the day after the last day as `to`. (from 3.4)
 - `filter.search` is trimmed; a blank search filters nothing. Over 100 characters after trimming gives `BAD_USER_INPUT` with `fieldErrors['filter.search']`, so give the input `maxLength={100}`. `%`, `_` and `\` are plain characters. (from 3.4)
+- An action evicts the cached `modLog` and `queueHealth` with its response; an undo evicts nothing (as in the plan of 7.1), so after an undo a cached mod log shows the batch without "Undone" until its refetch returns. (from 7.1)
 
 ## 10.2
 

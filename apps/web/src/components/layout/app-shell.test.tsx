@@ -58,6 +58,8 @@ describe('AppShell', () => {
     await user.tab();
     expect(switcher).toHaveFocus();
     await user.tab();
+    expect(screen.getByRole('button', { name: 'Keyboard shortcuts' })).toHaveFocus();
+    await user.tab();
     expect(screen.getByRole('button', { name: 'Settings' })).toHaveFocus();
     for (const name of navLinks) {
       await user.tab();

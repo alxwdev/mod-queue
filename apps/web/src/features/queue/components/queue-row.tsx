@@ -102,7 +102,8 @@ export const QueueRow = memo(function QueueRow({
       {/*
        * Decorative: aria-selected gives the state to screen readers, and the keyboard toggles it
        * with Space and x (tasks 8.1 and 8.3). Its mousedown keeps the focus where it is, so a click
-       * here selects the row without making it active.
+       * here selects the row without making it active. Hidden on phone, which has no bulk
+       * selection (backlog N4).
        */}
       <div
         aria-hidden="true"
@@ -112,7 +113,7 @@ export const QueueRow = memo(function QueueRow({
           event.stopPropagation();
           onToggleSelect(id);
         }}
-        className="flex w-10 shrink-0 items-center justify-center"
+        className="hidden w-10 shrink-0 items-center justify-center md:flex"
       >
         {isSelected ? (
           <SquareCheckBig className="size-4 text-accent" />
@@ -126,7 +127,7 @@ export const QueueRow = memo(function QueueRow({
        * grid places the parts. Phone: meta and age / text / reasons and author. From md: meta,
        * author and age / text and the reasons column.
        */}
-      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] grid-rows-[1rem_2.5rem_1.25rem] items-center gap-x-2 self-center pr-3 md:grid-rows-[1rem_2.5rem] md:pr-4">
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] grid-rows-[1rem_2.5rem_1.25rem] items-center gap-x-2 self-center px-3 md:grid-rows-[1rem_2.5rem] md:pr-4 md:pl-0">
         <p
           className={cn(
             'col-span-3 row-start-2 line-clamp-2 self-start text-sm break-words md:col-span-2',
