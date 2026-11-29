@@ -142,6 +142,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `approveContent`, `removeContent` and `banAuthor` return the `results` in the order of the input ids. The `content` of a result is `null` only for `NOT_FOUND`; `handledBy` can also be `null` for `ALREADY_HANDLED` (an item without a non-undone action). (from 3.2)
 - `undoModeration` gives `NOT_FOUND` for a batch that is already undone, also when a parallel undo of the same batch won: handle it like `UNDO_EXPIRED` and `FORBIDDEN`. `restored` has no defined order and holds only the items that still had the status that the batch set. (from 3.2)
+- `readQueueItems` returns the cache objects with `__typename` on every object (`Content`, `ReasonCount`, `Community`, `Author`), and `restoreToQueue` needs these names to store an item, but `QueueItemFieldsFragment` does not declare them. Build the optimistic undo items with a spread (`{ ...snapshot, status: 'PENDING' }`), not from picked fields. `readQueueItems` leaves out an id whose `QueueItemFields` data is not complete, so take the snapshots before the mutation, while the item is in a list. `restoreToQueue` does not check the status: give it pending items. (from 6.4)
 
 ## 7.2
 
@@ -149,6 +150,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - The open sheet shows `params.item ?? activeId`. To show the next item after an action, write the next id with `setParams({ item }, { history: 'replace' })` (a push would make Back show the handled item); to close it, call the `closeItem()` of `queue-screen.tsx`, which goes back when the screen pushed the entry. (from 6.2)
 - `useQueueState(items, initialActiveId)` returns `{ activeId, selectedIds, ids, dispatch }`; `ids` is the loaded order. Dispatch `removeItems` with these `ids` before `moderation.*` runs: its optimistic response removes the items from the cache at once, and `ids` must be the order before the removal. `getNextActiveId(ids, removed, activeId)` gives the next active id without a dispatch (for the sheet). An active item that is not removed stays active; a removed active item that is not loaded (a link) gives the first remaining item. `restoreItems` makes the first restored id active and keeps the selection. (from 6.3)
 - `useQueueState` dispatches `itemsChanged` during the render in which `items` change, not in an effect: no frame shows an active id that left the list. An active id that leaves the list gives its place to the item now at its old index, else to the last item (owner's choice in 6.3). (from 6.3)
+- `QueueScreen` shows the empty state "Queue is clear" when `items` is empty, also while `hasNextPage` is true, so `QueueList` does not mount, and its loader row, which loads the next page, does not render. After an action on every loaded item, the screen says "Queue is clear" while more items wait on the server. `removeFromQueue` sets `pageInfo.endCursor` of each list that it changes to its last remaining edge with a cursor (`''` when none); a `fetchMore` with `after: ''` gets the first page and replaces the list. (from 6.4)
 
 ## 7.4
 
