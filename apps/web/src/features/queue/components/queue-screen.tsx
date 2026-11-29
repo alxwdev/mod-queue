@@ -2,17 +2,30 @@
 
 import { useApolloClient } from '@apollo/client/react';
 import { MAX_BULK_IDS } from '@modqueue/shared';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import { useAnnounce } from '@/components/feedback/announcer';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { Button } from '@/components/ui/button';
 import { CONTENT_PREVIEW_QUERY } from '@/features/queue/graphql/queue.graphql';
+import { useFocusRow } from '@/features/queue/hooks/use-focus-row';
 import { useModeration } from '@/features/queue/hooks/use-moderation';
 import { useQueue } from '@/features/queue/hooks/use-queue';
 import { useQueueSearchParams } from '@/features/queue/hooks/use-queue-search-params';
+import { useQueueShortcuts } from '@/features/queue/hooks/use-queue-shortcuts';
 import { useQueueState } from '@/features/queue/hooks/use-queue-state';
-import { getNextActiveId } from '@/features/queue/lib/queue-reducer';
+import {
+  getNextActiveId,
+  queueReducer,
+  type QueueUiAction,
+} from '@/features/queue/lib/queue-reducer';
 import {
   CLEARED_QUEUE_FILTERS,
   hasQueueFilters,
@@ -23,10 +36,13 @@ import { useLayoutMode } from '@/lib/hooks/use-layout-mode';
 import { ActionBar } from './action-bar';
 import { BulkBar, SelectAllCheckbox } from './bulk-bar';
 import { ItemSheet } from './item-sheet';
-import { PreviewPane } from './preview-pane';
+import { PreviewPane, type PreviewPaneHandle } from './preview-pane';
 import { QueueList, type QueueListHandle } from './queue-list';
 import { QueueListSkeleton } from './queue-skeleton';
 import { QueueToolbar } from './queue-toolbar';
+
+// On desktop the URL follows the active item after this pause, so holding j writes it once.
+const ITEM_URL_DELAY_MS = 150;
 
 /**
  * The queue screen: the toolbar, the list of reported items with its loading, empty and error
@@ -40,6 +56,8 @@ export function QueueScreen() {
   // A link with `?item=` opens that item.
   const { activeId, selectedIds, ids, dispatch } = useQueueState(items, params.item ?? null);
   const listRef = useRef<QueueListHandle>(null);
+  const focusRow = useFocusRow(ids, listRef);
+  const previewRef = useRef<PreviewPaneHandle>(null);
   const announce = useAnnounce();
   const client = useApolloClient();
   const queueVariables = toQueueVariables(params);
@@ -67,6 +85,33 @@ export function QueueScreen() {
     },
     [dispatch, layoutMode, setParams],
   );
+
+  /** `Enter` on a row: desktop moves the focus to the preview, tablet and phone open the sheet. */
+  function openItem(id: string) {
+    activateItem(id);
+    if (layoutMode !== 'desktop') return;
+    // The preview of an item that was not active mounts in the next render.
+    window.requestAnimationFrame(() => previewRef.current?.focus());
+  }
+
+  /** `Esc` in the desktop preview returns the focus to the row. */
+  function leavePreview(event: KeyboardEvent) {
+    // A Radix layer, such as a tooltip or a toast, prevents the Esc that closes it.
+    if (event.key !== 'Escape' || event.defaultPrevented || activeId === null) return;
+    event.preventDefault();
+    focusRow(activeId);
+  }
+
+  /** Makes another item active: the focus follows it, or the open sheet shows it. */
+  function navigate(action: Extract<QueueUiAction, { type: 'move' | 'moveTo' }>) {
+    // The reducer is pure: it gives the item that becomes active.
+    const { activeId: nextId } = queueReducer({ activeId, selectedIds }, action);
+    dispatch(action);
+    if (nextId === null) return;
+    // The sheet holds the focus; replace, so Back closes the sheet and does not step through items.
+    if (isSheetOpen) setParams({ item: nextId }, { history: 'replace' });
+    else focusRow(nextId);
+  }
 
   function closeItem() {
     if (pushedItemRef.current) {
@@ -128,9 +173,33 @@ export function QueueScreen() {
   }, [client, nextId]);
 
   const toggleSelect = useCallback(
-    (id: string) => dispatch({ type: 'toggleSelect', id }),
-    [dispatch],
+    (id: string) => {
+      // Phone has no selection UI (backlog N4): x and Space would select items that nobody sees.
+      if (layoutMode === 'phone') return;
+      dispatch({ type: 'toggleSelect', id });
+    },
+    [dispatch, layoutMode],
   );
+
+  useQueueShortcuts({
+    currentId: isSheetOpen ? sheetItemId : activeId,
+    move: (delta) => navigate({ type: 'move', delta, ids }),
+    toggleSelect,
+    approve: (targetIds) => runCommand('approve', targetIds),
+    // The promise never rejects; the hook shows the toasts.
+    undo: () => void moderation.undoLast(),
+  });
+
+  // Desktop: the URL names the active item, so a reload or a copied link opens it again. Below
+  // desktop the URL names the item of the open sheet.
+  useEffect(() => {
+    if (layoutMode !== 'desktop') return;
+    const timer = window.setTimeout(
+      () => setParams({ item: activeId ?? undefined }, { history: 'replace' }),
+      ITEM_URL_DELAY_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [activeId, layoutMode, setParams]);
 
   // The filters and the sort of the results on screen. When the results of other ones arrive (a
   // filter change, Back or Forward), the first item becomes active, the list scrolls to the top and
@@ -193,6 +262,9 @@ export function QueueScreen() {
         onLoadMore={loadMore}
         onActivate={activateItem}
         onToggleSelect={toggleSelect}
+        onMove={(delta) => navigate({ type: 'move', delta, ids })}
+        onMoveTo={(position) => navigate({ type: 'moveTo', position, ids })}
+        onOpen={openItem}
       />
     );
   }
@@ -240,7 +312,12 @@ export function QueueScreen() {
             {renderResults()}
           </div>
         )}
-        <div className="hidden min-h-0 overflow-hidden rounded-lg border border-line bg-surface lg:flex lg:flex-col">
+        {/* Not a control: it gets the Esc of the controls and the region of the preview. */}
+        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+        <div
+          className="hidden min-h-0 overflow-hidden rounded-lg border border-line bg-surface lg:flex lg:flex-col"
+          onKeyDown={leavePreview}
+        >
           {layoutMode === 'desktop' &&
             (activeId === null ? (
               // While the queue loads, no item is active yet: the first one becomes active.
@@ -253,6 +330,7 @@ export function QueueScreen() {
             ) : (
               // A new pane for each item: its scroll position and its clock start again.
               <PreviewPane
+                ref={previewRef}
                 key={activeId}
                 contentId={activeId}
                 actions={<ActionBar onApprove={() => runCommand('approve', [activeId])} />}

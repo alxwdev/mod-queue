@@ -47,6 +47,8 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - In Playwright, the queue listbox has no height of its own (its rows are positioned absolutely), so `getByRole('listbox').waitFor()` times out: wait for its first option. While a Radix dialog or sheet is open, a toast is `aria-hidden`: find its buttons with `includeHidden: true`; the mouse still reaches them. (from 7.2)
 - In Jest, while a Radix dialog or sheet is open, the toast region is hidden, and RTL computes no accessible name for a hidden element: `getByRole('region', { name: 'Notifications (F8)', hidden: true })` finds nothing. Find a toast as a list item with `{ hidden: true }` (`queryToast` in `queue-screen.actions.test.tsx`). Before a slow check with a toast open, such as `axe`, wait for the Radix announcement (a `status` with the toast's text), or its next-frame update runs outside `act` and React warns. (from 7.3)
 - `pnpm dev` once served CSS without a Tailwind class from the second of two quick edits (`w-2/5`), also after a page reload. If a new utility class has no effect in the browser, look for it in the served CSS and restart `pnpm dev`. (from 7.5)
+- `focusRow` focuses a row on the next animation frame, and the listbox gives `Space` and `Enter` to the focused row. In Jest, after `j`, `k` or an arrow key, wait for the focus (`expectFocusOnRow` in `queue-screen.keyboard.test.tsx`) before such a key, or it reaches the row before. (from 8.1)
+- On desktop the URL follows the active item 150 ms after each change (`?item=`, `replaceState`), also the first item after the load. A desktop test that checks `window.location.search` must leave out `item` (`filterSearch()` in `queue-toolbar.test.tsx`) or wait for it. (from 8.1)
 
 ## 2.4
 
@@ -196,12 +198,14 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - Clear filters of the empty state goes away after the click, and the focus falls to `body`. The chips and Clear all of the toolbar move the focus themselves (`FilterChips`): `focusFilters()` of `queue-toolbar.tsx` focuses the first visible filter control (Reason from `md`, Filters below). (from 6.1)
 - Undo puts the items back into the list at once, from the snapshots of the batch, but `undoLast()` resolves only after the response, with `restoredIds`. The hook shows the toast "Undone" + "1 item is back in the queue.", so do not announce the undo again through the Announcer. A failed action or undo shows an error toast and changes no focus. (from 7.1)
 - After an action the focused button unmounts and the focus falls to `body`: the desktop preview remounts for the next item (`key={activeId}`), the bulk bar goes away with its buttons, and the sheet closes after the last item. `runCommand` computes the next active id with `getNextActiveId` before `removeItems`. Clear of the bulk bar already moves the focus to the select-all checkbox (`selectAllRef` in `queue-screen.tsx`). (from 7.2)
+- `focusRow(id)` of `useFocusRow` (in `queue-screen.tsx`) scrolls the list to the row and focuses it on a later frame (at most 10 tries); a new call stops the older wait. `navigate(action)` gets the next active id from the pure `queueReducer` before the dispatch. While the sheet is open, `j` and `k` replace `?item=` and leave the focus in the sheet (owner's choice in 8.1): when the focus was inside the preview pane, the pane remounts for the next item and Radix moves the focus to the sheet container, as after an action in the sheet. (from 8.1)
 
 ## 8.3
 
 - `selectAll(ids, limit)` replaces the selection with the first `limit` ids. When those ids are all selected already, it clears the whole selection, also the ids beyond the limit. (from 6.3)
 - The select-all checkbox is `SelectAllCheckbox` of `bulk-bar.tsx` (`selectAll` with `MAX_BULK_IDS`); the count "12 selected" is in `BulkBar`, the place for "200 selected (max per action)". Row clicks can still select more than 200 items: the API then rejects the bulk approve, and the error toast offers a Retry that fails again. (from 7.2)
 - Below md, CSS hides the row checkbox area, the select-all checkbox and the bulk bar: phone has no bulk selection (owner's choice in 7.2, backlog N4). If `x` and `Space` select on phone, nothing there shows the selection. (from 7.2)
+- `a` approves only `currentId` (`use-queue-shortcuts.ts`: the item of the open sheet, else the active item): add the selection there. The listbox `onKeyDown` of `queue-list.tsx` has no `Escape` case yet. `toggleSelect` of `queue-screen.tsx` ignores `x`, `Space` and the row checkbox on phone (owner's choice in 8.1). (from 8.1)
 
 ## 8.4
 
@@ -220,6 +224,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - Remove… and Ban… of `action-bar.tsx` are `aria-disabled` with the tooltip "Available after task 9.2": remove both, give `ActionBar` the handlers, and extend `runCommand` of `queue-screen.tsx`, which takes only `'approve'`. (from 7.2)
 - The toasts (bottom right from md, `components/ui/toast.tsx`) cover Remove… and Ban… of the preview footer at 1024–1280 px and on tablet for the 5 s of a toast: move the toasts above the footer (owner's choice in 7.2). On phone they sit above the bottom bar. (from 7.2)
 - The registry entry `submit` (`Control+Enter`, `Meta+Enter`) is for the help dialog only: `useHotkeys` ignores keys with Ctrl or Meta and keys inside a dialog without `data-hotkeys-scope="queue"`, so the moderation dialog handles `Ctrl/⌘ + Enter` itself. (from 7.4)
+- `r` and `b` have no handlers yet: add `remove` and `ban` to `useQueueShortcuts` (`use-queue-shortcuts.ts`); they act on `currentId`, as `a` does. (from 8.1)
 
 ## 9.3
 

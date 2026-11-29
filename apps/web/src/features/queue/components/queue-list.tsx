@@ -5,6 +5,7 @@ import {
   useVirtualizer,
 } from '@tanstack/react-virtual';
 import {
+  type KeyboardEvent,
   type Ref,
   useCallback,
   useEffect,
@@ -27,6 +28,8 @@ const OVERSCAN = 8;
 // The next page loads when one of the last 10 loaded items renders.
 const LOAD_MORE_THRESHOLD = 10;
 const MINUTE_MS = 60_000;
+// The element id of a row is this prefix and the item id (QueueRow).
+const ROW_ID_PREFIX = 'queue-row-';
 
 export type QueueListHandle = {
   scrollToIndex: (index: number, options?: ScrollToOptions) => void;
@@ -44,6 +47,12 @@ type QueueListProps = {
   onLoadMore: () => void;
   onActivate: (id: string) => void;
   onToggleSelect: (id: string) => void;
+  /** `↓` / `↑`: the next or the previous item becomes active. */
+  onMove: (delta: 1 | -1) => void;
+  /** `Home` / `End`: the first or the last loaded item becomes active. */
+  onMoveTo: (position: 'first' | 'last') => void;
+  /** `Enter` on a row. */
+  onOpen: (id: string) => void;
   ref?: Ref<QueueListHandle>;
 };
 
@@ -61,6 +70,9 @@ export function QueueList({
   onLoadMore,
   onActivate,
   onToggleSelect,
+  onMove,
+  onMoveTo,
+  onOpen,
   ref,
 }: QueueListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -122,10 +134,54 @@ export function QueueList({
   const now = useMinuteClock();
   const loaderItem = virtualItems.find((virtualItem) => virtualItem.index === items.length);
 
+  // The keys of the listbox (architecture.md, "Keyboard model"); they work also while the
+  // single-key shortcuts are off. A key with a modifier is not one of them.
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    // Space and Enter act on the focused row, the one that screen readers have read.
+    const { target } = event;
+    const rowId =
+      target instanceof HTMLElement && target.id.startsWith(ROW_ID_PREFIX)
+        ? target.id.slice(ROW_ID_PREFIX.length)
+        : null;
+    switch (event.key) {
+      case 'ArrowDown':
+        onMove(1);
+        break;
+      case 'ArrowUp':
+        onMove(-1);
+        break;
+      case 'Home':
+        onMoveTo('first');
+        break;
+      // The next page loads by itself when the last rows render.
+      case 'End':
+        onMoveTo('last');
+        break;
+      case ' ':
+        if (rowId !== null) onToggleSelect(rowId);
+        break;
+      case 'Enter':
+        if (rowId !== null) onOpen(rowId);
+        break;
+      default:
+        return;
+    }
+    // The scroll container must not scroll by itself: the list scrolls to the active row.
+    event.preventDefault();
+  }
+
   return (
     <div ref={scrollRef} className="h-full overflow-y-auto overscroll-contain">
       <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
-        <div role="listbox" aria-label="Report queue" aria-multiselectable="true">
+        {/* Roving tabindex (WAI-ARIA APG): the options take the focus, the listbox gets their keys. */}
+        {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus */}
+        <div
+          role="listbox"
+          aria-label="Report queue"
+          aria-multiselectable="true"
+          onKeyDown={handleKeyDown}
+        >
           {virtualItems.map((virtualItem) => {
             const item = items[virtualItem.index];
             if (item === undefined) return null;
