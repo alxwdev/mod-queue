@@ -174,6 +174,8 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `SettingsMenu` is a `DropdownMenu` with one `DropdownMenuCheckboxItem` "Single-key shortcuts" (owner's choice in 4.4); add the item that opens the dialog there. The item closes the menu when it is selected (Radix default). (from 4.4)
 - At 320 px the header has about 10 px free. A header button "Keyboard shortcuts" next to the switcher must be an `IconButton` (32 px), and the switcher then cuts "mod_aurora" with an ellipsis; check the header at 320 px. (from 4.4)
+- `useHotkeys({ help: … })` opens the dialog on `?`; `help` is single-key, so the setting turns it off. The hook ignores keys inside a `[role="dialog"]` without `data-hotkeys-scope="queue"`, so `?` does nothing while the shortcuts dialog is open. Each `useHotkeys` call adds its own `keydown` listener and does not call `preventDefault`. (from 7.4)
+- `SHORTCUTS` entries are `{ id, keys, label, group, singleKey }`; `keys` are `KeyboardEvent.key` values (`'j'`, `'?'`, `'ArrowDown'`, `' '`, `'Escape'`; the dialog row has `'Control+Enter'` and `'Meta+Enter'`), so the dialog needs its own display names (↓, Space, Esc, Ctrl/⌘ + Enter). `j` and `k` are two entries (owner's choice in 7.4); the groups are `navigation`, `selection`, `actions` and `general`. `getAriaKeyShortcuts('help')` gives `Shift+/`, because WAI-ARIA names the key that types `?`. `ShortcutHint` takes only single-key ids and renders nothing while shortcuts are off. (from 7.4)
 
 ## 8.1
 
@@ -184,6 +186,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `move` and `moveTo` take the `ids` of `useQueueState`. `move` stops at the ends; without an active item, or with an active item that is not loaded, it goes to the first item. `moveTo` on an empty list sets no active item. (from 6.3)
 - A link to an item that is not loaded keeps that item active, also after the list loads (owner's choice in 6.3): the desktop preview shows it, no row is highlighted, and the first row is the tab stop. Without `?item=`, the first item becomes active when the queue loads. (from 6.3)
 - The item sheet traps the focus, and while it is open Radix hides the toast from screen readers: after an action in the sheet, the keyboard reaches the toast's Undo only after `Esc` and `F8`. `z` must work inside the sheet (`data-hotkeys-scope="queue"`) (owner's choice in 7.2). (from 7.2)
+- The `useHotkeys` ids of the queue are `next` (j), `previous` (k), `toggleSelect` (x), `approve`, `remove`, `ban` and `undo`; only `next` and `previous` repeat while the key is held. `listNavigation`, `listToggleSelect`, `open` and `escape` are listbox keys: they are in the registry for the help dialog, so handle them in the listbox `onKeyDown`. The hook skips an event that a component has already prevented, and keys inside a menu (owner's choice in 7.4). (from 7.4)
 
 ## 8.2
 
@@ -213,6 +216,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `Dialog` renders `footer` outside its `children`: a submit button in the footer needs `form={formId}` of the form in the body. `Dialog` passes `onCloseAutoFocus` through, so `focusAfterDialog` runs there after `event.preventDefault()`. On open, Radix focuses the first control of the body; the Close button is the last control. (from 4.2)
 - Remove… and Ban… of `action-bar.tsx` are `aria-disabled` with the tooltip "Available after task 9.2": remove both, give `ActionBar` the handlers, and extend `runCommand` of `queue-screen.tsx`, which takes only `'approve'`. (from 7.2)
 - The toasts (bottom right from md, `components/ui/toast.tsx`) cover Remove… and Ban… of the preview footer at 1024–1280 px and on tablet for the 5 s of a toast: move the toasts above the footer (owner's choice in 7.2). On phone they sit above the bottom bar. (from 7.2)
+- The registry entry `submit` (`Control+Enter`, `Meta+Enter`) is for the help dialog only: `useHotkeys` ignores keys with Ctrl or Meta and keys inside a dialog without `data-hotkeys-scope="queue"`, so the moderation dialog handles `Ctrl/⌘ + Enter` itself. (from 7.4)
 
 ## 9.3
 

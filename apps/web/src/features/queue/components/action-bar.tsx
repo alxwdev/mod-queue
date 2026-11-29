@@ -3,6 +3,7 @@ import { Ban, Check, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useSettings } from '@/features/settings/use-settings';
+import { getAriaKeyShortcuts, type ShortcutId } from '@/features/shortcuts/registry';
 
 const actionButtonVariants = cva(
   // aria-disabled keeps a button focusable, so the keyboard reaches the reason in its tooltip.
@@ -32,8 +33,7 @@ export function ActionBar({ onApprove, placement = 'footer' }: ActionBarProps) {
   const { shortcutsEnabled } = useSettings();
   const size = placement === 'footer' ? 'md' : 'sm';
   const className = actionButtonVariants({ placement });
-  // Task 7.4 makes the shortcut registry the source of these keys.
-  const keys = (key: string) => (shortcutsEnabled ? key : undefined);
+  const keys = (id: ShortcutId) => (shortcutsEnabled ? getAriaKeyShortcuts(id) : undefined);
 
   return (
     <div className="flex items-center gap-2 max-md:gap-1.5">
@@ -41,7 +41,7 @@ export function ActionBar({ onApprove, placement = 'footer' }: ActionBarProps) {
         variant="primary"
         size={size}
         className={className}
-        aria-keyshortcuts={keys('A')}
+        aria-keyshortcuts={keys('approve')}
         onClick={onApprove}
       >
         <Check />
@@ -52,7 +52,7 @@ export function ActionBar({ onApprove, placement = 'footer' }: ActionBarProps) {
         <Button
           size={size}
           className={className}
-          aria-keyshortcuts={keys('R')}
+          aria-keyshortcuts={keys('remove')}
           aria-disabled="true"
         >
           <Trash2 />
@@ -63,7 +63,7 @@ export function ActionBar({ onApprove, placement = 'footer' }: ActionBarProps) {
         <Button
           size={size}
           className={className}
-          aria-keyshortcuts={keys('B')}
+          aria-keyshortcuts={keys('ban')}
           aria-disabled="true"
         >
           <Ban />
