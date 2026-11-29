@@ -147,6 +147,8 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - The action slot is the `actions` prop of `PreviewPane` in all three layouts (owner's choice in 6.2): the pane renders it in its footer, inside a `fieldset` that is `disabled` while the item is not `PENDING`, so the buttons need no state of their own. The preview scrolls itself, so on phone its footer is the bottom bar of the full-screen sheet; do not use the `footer` of `Sheet` for it. `ItemSheet` has no `actions` prop yet: pass it through to its `PreviewPane`. (from 6.2)
 - The open sheet shows `params.item ?? activeId`. To show the next item after an action, write the next id with `setParams({ item }, { history: 'replace' })` (a push would make Back show the handled item); to close it, call the `closeItem()` of `queue-screen.tsx`, which goes back when the screen pushed the entry. (from 6.2)
+- `useQueueState(items, initialActiveId)` returns `{ activeId, selectedIds, ids, dispatch }`; `ids` is the loaded order. Dispatch `removeItems` with these `ids` before `moderation.*` runs: its optimistic response removes the items from the cache at once, and `ids` must be the order before the removal. `getNextActiveId(ids, removed, activeId)` gives the next active id without a dispatch (for the sheet). An active item that is not removed stays active; a removed active item that is not loaded (a link) gives the first remaining item. `restoreItems` makes the first restored id active and keeps the selection. (from 6.3)
+- `useQueueState` dispatches `itemsChanged` during the render in which `items` change, not in an effect: no frame shows an active id that left the list. An active id that leaves the list gives its place to the item now at its old index, else to the last item (owner's choice in 6.3). (from 6.3)
 
 ## 7.4
 
@@ -163,11 +165,17 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `QueueList` calls `onLoadMore` itself when one of the last 10 loaded items renders (also after `End` or `j` near the end) and not after a failed page (`loadMoreFailed`). It reacts to a change of the items, not to a new `onLoadMore`: Apollo ends a failed page before `loadMoreError` is set. (from 5.4)
 - The inline preview is `PreviewPane` in a focusable scroll region "Preview" (`tabIndex={0}`); its heading is the first `h2` inside it, without `tabIndex`: give it `tabIndex={-1}` for `Enter`. `PreviewPane` remounts for each item (`key={activeId}`). (from 6.2)
 - Only the sheet (tablet and phone) writes `?item=` in 6.2. On desktop a `?item=` from a link stays after another row is clicked, and a resize to tablet then opens the sheet for the item of the URL: mirroring the active item to the URL fixes both. Below desktop the URL already holds the open item: mirror only on desktop. (from 6.2)
+- `move` and `moveTo` take the `ids` of `useQueueState`. `move` stops at the ends; without an active item, or with an active item that is not loaded, it goes to the first item. `moveTo` on an empty list sets no active item. (from 6.3)
+- A link to an item that is not loaded keeps that item active, also after the list loads (owner's choice in 6.3): the desktop preview shows it, no row is highlighted, and the first row is the tab stop. Without `?item=`, the first item becomes active when the queue loads. (from 6.3)
 
 ## 8.2
 
 - `EmptyState` gives its heading `tabIndex={-1}`: the queue's empty-state heading "Queue is clear" (level 2) is the focus target when the queue becomes empty. (from 5.4)
 - Clear filters of the empty state goes away after the click, and the focus falls to `body`. The chips and Clear all of the toolbar move the focus themselves (`FilterChips`): `focusFilters()` of `queue-toolbar.tsx` focuses the first visible filter control (Reason from `md`, Filters below). (from 6.1)
+
+## 8.3
+
+- `selectAll(ids, limit)` replaces the selection with the first `limit` ids. When those ids are all selected already, it clears the whole selection, also the ids beyond the limit. (from 6.3)
 
 ## 9.1
 

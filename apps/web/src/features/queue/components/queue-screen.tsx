@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { CONTENT_PREVIEW_QUERY } from '@/features/queue/graphql/queue.graphql';
 import { useQueue } from '@/features/queue/hooks/use-queue';
 import { useQueueSearchParams } from '@/features/queue/hooks/use-queue-search-params';
+import { useQueueState } from '@/features/queue/hooks/use-queue-state';
 import {
   CLEARED_QUEUE_FILTERS,
   hasQueueFilters,
@@ -31,10 +32,8 @@ export function QueueScreen() {
     useQueue();
   const [params, setParams] = useQueueSearchParams();
   const layoutMode = useLayoutMode();
-  // Local state until the queue reducer of task 6.3 replaces it. A link with `?item=` opens that
-  // item.
-  const [activeId, setActiveId] = useState<string | null>(() => params.item ?? null);
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
+  // A link with `?item=` opens that item.
+  const { activeId, selectedIds, ids, dispatch } = useQueueState(items, params.item ?? null);
   const listRef = useRef<QueueListHandle>(null);
   const announce = useAnnounce();
   const client = useApolloClient();
@@ -45,12 +44,12 @@ export function QueueScreen() {
   // Desktop: the inline preview follows the active item. Below it, the item opens in a sheet.
   const activateItem = useCallback(
     (id: string) => {
-      setActiveId(id);
+      dispatch({ type: 'activate', id });
       if (layoutMode === 'desktop') return;
       pushedItemRef.current = true;
       setParams({ item: id }, { history: 'push' });
     },
-    [layoutMode, setParams],
+    [dispatch, layoutMode, setParams],
   );
 
   function closeItem() {
@@ -87,22 +86,20 @@ export function QueueScreen() {
       .catch(() => undefined);
   }, [client, nextId]);
 
-  const toggleSelect = useCallback((id: string) => {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }, []);
+  const toggleSelect = useCallback(
+    (id: string) => dispatch({ type: 'toggleSelect', id }),
+    [dispatch],
+  );
 
   // The filters and the sort of the results on screen. When the results of other ones arrive (a
   // filter change, Back or Forward), the first item becomes active, the list scrolls to the top and
-  // screen readers hear the new count. The first load is not a change.
+  // screen readers hear the new count. The first load is not a change. `itemsChanged` would keep
+  // an active item that is in the new results too, so the first one is set here.
   const viewKey = JSON.stringify(toQueueVariables(params));
   const [shownViewKey, setShownViewKey] = useState(viewKey);
   if (!isLoading && error === undefined && shownViewKey !== viewKey) {
     setShownViewKey(viewKey);
-    setActiveId(items[0]?.id ?? null);
+    dispatch({ type: 'moveTo', position: 'first', ids });
   }
   const showNewResults = useEffectEvent(() => {
     listRef.current?.scrollToIndex(0);
@@ -178,10 +175,13 @@ export function QueueScreen() {
         <div className="hidden min-h-0 overflow-hidden rounded-lg border border-line bg-surface lg:flex lg:flex-col">
           {layoutMode === 'desktop' &&
             (activeId === null ? (
-              <EmptyState
-                title="No report selected"
-                description="Select a report in the list to see its details."
-              />
+              // While the queue loads, no item is active yet: the first one becomes active.
+              !isLoading && (
+                <EmptyState
+                  title="No report selected"
+                  description="Select a report in the list to see its details."
+                />
+              )
             ) : (
               // A new pane for each item: its scroll position and its clock start again.
               <PreviewPane key={activeId} contentId={activeId} />

@@ -3,8 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { graphql, HttpResponse } from 'msw';
 import { Button } from '@/components/ui/button';
-import type { ContentPreviewQuery, ContentPreviewQueryVariables } from '@/gql/graphql';
-import { buildContentPreview, type ContentPreviewData } from '@/test/fixtures/queue';
+import type {
+  ContentPreviewQuery,
+  ContentPreviewQueryVariables,
+  QueueQuery,
+  QueueQueryVariables,
+} from '@/gql/graphql';
+import {
+  buildContentPreview,
+  buildQueuePage,
+  type ContentPreviewData,
+} from '@/test/fixtures/queue';
 import { server } from '@/test/msw/server';
 import { renderWithProviders } from '@/test/render';
 import { PreviewPane } from './preview-pane';
@@ -276,10 +285,32 @@ describe('QueueScreen preview on desktop', () => {
     ]!;
   }
 
-  it('asks for a report until a row is active', async () => {
+  it('does not ask for a report while the queue loads', async () => {
+    renderWithProviders(<QueueScreen />, { route: '/queue' });
+
+    // The first item becomes active when the queue arrives.
+    expect(screen.queryByRole('heading', { name: 'No report selected' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Post 1' })).toBeInTheDocument();
+  });
+
+  it('asks for a report when the queue is empty', async () => {
+    server.use(
+      api.query<QueueQuery, QueueQueryVariables>('Queue', () =>
+        HttpResponse.json({ data: { queue: buildQueuePage(0, { totalCount: 0 }) } }),
+      ),
+    );
+    renderWithProviders(<QueueScreen />, { route: '/queue' });
+
+    await screen.findByRole('heading', { level: 2, name: 'Queue is clear' });
+    expect(screen.getByRole('heading', { level: 2, name: 'No report selected' })).toBeVisible();
+  });
+
+  it('shows the preview of the first item when the queue loads', async () => {
     await renderScreen();
 
-    expect(screen.getByRole('heading', { level: 2, name: 'No report selected' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Post 1' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'No report selected' })).not.toBeInTheDocument();
+    expect(rowOf(1)).toHaveAttribute('tabindex', '0');
   });
 
   it('shows the preview of the clicked row', async () => {
@@ -307,8 +338,16 @@ describe('QueueScreen preview on desktop', () => {
 
     await user.click(rowOf(3));
     await screen.findByRole('heading', { level: 2, name: 'Post 3' });
-    // The pane and the prefetch send their requests in no fixed order.
-    await waitFor(() => expect(ids.toSorted()).toEqual(['content-00003', 'content-00004']));
+    // The pane and the prefetch send their requests in no fixed order. The first item is active
+    // after the load, so the previews of items 1 and 2 load too.
+    await waitFor(() =>
+      expect(ids.toSorted()).toEqual([
+        'content-00001',
+        'content-00002',
+        'content-00003',
+        'content-00004',
+      ]),
+    );
 
     await user.click(rowOf(4));
 
