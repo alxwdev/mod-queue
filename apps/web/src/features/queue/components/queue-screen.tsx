@@ -1,15 +1,18 @@
 'use client';
 
 import { useApolloClient } from '@apollo/client/react';
+import { MAX_BULK_IDS } from '@modqueue/shared';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useAnnounce } from '@/components/feedback/announcer';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { Button } from '@/components/ui/button';
 import { CONTENT_PREVIEW_QUERY } from '@/features/queue/graphql/queue.graphql';
+import { useModeration } from '@/features/queue/hooks/use-moderation';
 import { useQueue } from '@/features/queue/hooks/use-queue';
 import { useQueueSearchParams } from '@/features/queue/hooks/use-queue-search-params';
 import { useQueueState } from '@/features/queue/hooks/use-queue-state';
+import { getNextActiveId } from '@/features/queue/lib/queue-reducer';
 import {
   CLEARED_QUEUE_FILTERS,
   hasQueueFilters,
@@ -17,6 +20,8 @@ import {
 } from '@/features/queue/lib/queue-search-params';
 import { formatCount } from '@/lib/format/number';
 import { useLayoutMode } from '@/lib/hooks/use-layout-mode';
+import { ActionBar } from './action-bar';
+import { BulkBar, SelectAllCheckbox } from './bulk-bar';
 import { ItemSheet } from './item-sheet';
 import { PreviewPane } from './preview-pane';
 import { QueueList, type QueueListHandle } from './queue-list';
@@ -37,9 +42,20 @@ export function QueueScreen() {
   const listRef = useRef<QueueListHandle>(null);
   const announce = useAnnounce();
   const client = useApolloClient();
+  const queueVariables = toQueueVariables(params);
+  const moderation = useModeration({ queueVariables });
+  const selectAllRef = useRef<HTMLButtonElement>(null);
   // Whether the `?item=` entry of the open sheet was pushed here: then closing goes back to the
   // entry before it, so Back after a close does not open the sheet again.
   const pushedItemRef = useRef(false);
+  const isSheetOpen = layoutMode !== 'desktop' && params.item !== undefined;
+  // After an action the sheet shows the next item at once. Next.js applies the `replaceState` to
+  // `useSearchParams()` in a transition, so for a few frames the URL still names the handled item,
+  // which the optimistic response has already marked as approved.
+  const [sheetSwap, setSheetSwap] = useState<{ from: string; to: string } | null>(null);
+  if (sheetSwap !== null && params.item !== sheetSwap.from) setSheetSwap(null);
+  const sheetItemId =
+    sheetSwap !== null && params.item === sheetSwap.from ? sheetSwap.to : (params.item ?? activeId);
 
   // Desktop: the inline preview follows the active item. Below it, the item opens in a sheet.
   const activateItem = useCallback(
@@ -59,6 +75,31 @@ export function QueueScreen() {
     } else {
       setParams({ item: undefined }, { history: 'replace' });
     }
+  }
+
+  /** Approves `targetIds`: the next item becomes active before the items leave the list. */
+  function runCommand(kind: 'approve', targetIds: readonly string[]) {
+    const removed = new Set(targetIds);
+    const nextId = getNextActiveId(ids, removed, activeId);
+    // Before the mutation: its optimistic response takes the items out of `ids` at once.
+    dispatch({ type: 'removeItems', removedIds: targetIds, ids });
+    if (isSheetOpen && params.item !== undefined && removed.has(params.item)) {
+      // Replace, not push: Back must not show the handled item again.
+      if (nextId === null) {
+        closeItem();
+      } else {
+        setSheetSwap({ from: params.item, to: nextId });
+        setParams({ item: nextId }, { history: 'replace' });
+      }
+    }
+    // The promise never rejects; the hook shows the toasts.
+    void moderation[kind](targetIds);
+  }
+
+  function clearSelection() {
+    dispatch({ type: 'clearSelection' });
+    // The bulk bar and its Clear button go away: the focus stays in the toolbar row.
+    selectAllRef.current?.focus();
   }
 
   function focusActiveRow(event: Event) {
@@ -95,7 +136,7 @@ export function QueueScreen() {
   // filter change, Back or Forward), the first item becomes active, the list scrolls to the top and
   // screen readers hear the new count. The first load is not a change. `itemsChanged` would keep
   // an active item that is in the new results too, so the first one is set here.
-  const viewKey = JSON.stringify(toQueueVariables(params));
+  const viewKey = JSON.stringify(queueVariables);
   const [shownViewKey, setShownViewKey] = useState(viewKey);
   if (!isLoading && error === undefined && shownViewKey !== viewKey) {
     setShownViewKey(viewKey);
@@ -159,7 +200,34 @@ export function QueueScreen() {
   return (
     // The toolbar stays while the results load, so the focus stays on the filter control.
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <QueueToolbar totalCount={error ? undefined : totalCount} isLoading={isLoading} />
+      <QueueToolbar
+        totalCount={error ? undefined : totalCount}
+        isLoading={isLoading}
+        selectAll={
+          <SelectAllCheckbox
+            ref={selectAllRef}
+            ids={ids}
+            selectedIds={selectedIds}
+            disabled={ids.length === 0}
+            onToggle={() => dispatch({ type: 'selectAll', ids, limit: MAX_BULK_IDS })}
+          />
+        }
+        bulkBar={
+          selectedIds.size > 0 ? (
+            <BulkBar
+              selectedCount={selectedIds.size}
+              // In list order.
+              onApprove={() =>
+                runCommand(
+                  'approve',
+                  ids.filter((id) => selectedIds.has(id)),
+                )
+              }
+              onClear={clearSelection}
+            />
+          ) : null
+        }
+      />
       {/*
        * CSS sets the columns (architecture.md, "Responsive layout"): the list, and from lg the
        * preview. Nothing moves when the layout mode is known; QueueSkeleton has the same grid.
@@ -184,16 +252,25 @@ export function QueueScreen() {
               )
             ) : (
               // A new pane for each item: its scroll position and its clock start again.
-              <PreviewPane key={activeId} contentId={activeId} />
+              <PreviewPane
+                key={activeId}
+                contentId={activeId}
+                actions={<ActionBar onApprove={() => runCommand('approve', [activeId])} />}
+              />
             ))}
         </div>
       </div>
       <ItemSheet
-        open={layoutMode !== 'desktop' && params.item !== undefined}
-        contentId={params.item ?? activeId}
+        open={isSheetOpen}
+        contentId={sheetItemId}
         side={layoutMode === 'phone' ? 'full' : 'right'}
         onClose={closeItem}
         onCloseAutoFocus={focusActiveRow}
+        actions={
+          sheetItemId !== null && (
+            <ActionBar onApprove={() => runCommand('approve', [sheetItemId])} />
+          )
+        }
       />
     </div>
   );
