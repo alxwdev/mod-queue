@@ -1,11 +1,13 @@
 import { graphql, HttpResponse, type RequestHandler } from 'msw';
 import type {
+  ContentPreviewQuery,
+  ContentPreviewQueryVariables,
   QueueMetaQuery,
   QueueMetaQueryVariables,
   QueueQuery,
   QueueQueryVariables,
 } from '@/gql/graphql';
-import { buildQueuePage } from '@/test/fixtures/queue';
+import { buildContentPreview, buildQueuePage, fixtureItemNumber } from '@/test/fixtures/queue';
 
 // Three pages of 50, so that the default queue has a next page and an end.
 const DEFAULT_QUEUE_SIZE = 120;
@@ -24,6 +26,14 @@ export const handlers: RequestHandler[] = [
         }),
       },
     }),
+  ),
+  // The preview of a fixture item (`content-0000n`); another id does not exist.
+  api.query<ContentPreviewQuery, ContentPreviewQueryVariables>(
+    'ContentPreview',
+    ({ variables }) => {
+      const n = fixtureItemNumber(String(variables.id));
+      return HttpResponse.json({ data: { content: n === null ? null : buildContentPreview(n) } });
+    },
   ),
   api.query<QueueMetaQuery, QueueMetaQueryVariables>('QueueMeta', () =>
     HttpResponse.json({

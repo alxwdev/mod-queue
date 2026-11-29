@@ -78,6 +78,7 @@ export const queueTypeDefs = /* GraphQL */ `
     reports(first: Int = 5): [Report!]! # newest first
     community: Community!
     author: Author!
+    handledBy: Moderator # moderator of the latest action that is not undone; null while PENDING
   }
 
   type ContentEdge {

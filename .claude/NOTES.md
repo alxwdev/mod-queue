@@ -36,6 +36,12 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - TanStack Virtual in Jest: `jest.setup.ts` gives every element 800 × 600 px, so `QueueList` renders rows 0–8 plus an overscan of 8 (rows 0–16) at the top. `scrollToIndex` needs two test stubs: an `Element.prototype.scrollTo` that sets `scrollTop` and sends a `scroll` event, and a large `scrollHeight` (jsdom gives 0, and the virtualizer limits the offset to `scrollHeight - clientHeight`). `queue-list.test.tsx` has both. (from 5.4)
 - `Providers` render the announcer's `status` and `alert` regions, so a page test finds several elements with `getByRole('status')` or `getByRole('alert')`. Find the message by its text, then check its role. (from 5.4)
 - `react-hooks/incompatible-library` warns on `useVirtualizer` (and other APIs that React Compiler cannot memoize), and lint allows no warnings. The app does not use React Compiler: turn the rule off for that line with a reason, as `queue-list.tsx` does. (from 5.4)
+- `DropdownMenu` and `Sheet` pass their `trigger` through Radix `asChild`: give them a `Button` element, or a function that returns one (`menuTrigger()` in `queue-filters.tsx`). A wrapper component gets the trigger props and must forward them, or the menu does not open. (from 6.1)
+- A queue test that changes the URL and then ends leaves the `Queue` request in flight; the result arrives after the test, and React warns "not wrapped in act(...)". Wait for the new results first, for example for the count (`await screen.findByText('120 reports')`): the toolbar shows a skeleton in its place until they arrive. (from 6.1)
+- A `scrollTo` stub that sends the `scroll` event at once makes TanStack Virtual call `flushSync` inside a React commit when an effect scrolls the list ("flushSync was called from inside a lifecycle method"). Send the event in a microtask and send none when the offset stays the same, as a browser does (`queue-toolbar.test.tsx`). (from 6.1)
+- To test the tablet or phone layout, call `mockViewport(width)` of `src/test/viewport.ts` before the render: `matchMedia` then answers the `(width < Nrem)` queries for that width, and `resize(width)` calls the listeners; call `restore()` after the test. Without it, every query is `false`, which is the desktop layout. (from 6.2)
+- The default MSW handler `ContentPreview` serves `buildContentPreview(n)` for a fixture id `content-0000n` and `null` for another id. While a `Sheet` that `?item=` opened is open, Radix hides the list: find it with `{ hidden: true }` (`item-sheet.test.tsx`). (from 6.2)
+- `jsx-a11y/no-noninteractive-tabindex` reports the `tabIndex` line, not the line of the tag: put the `// eslint-disable-next-line` comment inside the tag, above `tabIndex` (`preview-pane.tsx`). (from 6.2)
 
 ## 2.4
 
@@ -119,10 +125,13 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - No API field says who handled a content: "Approved by mod_birch" for an item that is no longer pending has no data. `Content` has no such field, and `Author.history` holds only REMOVE and BAN actions. Ask the owner before you change the API or this step. (from 5.3)
 - `lib/hooks/use-media-query.ts` exists (owner's choice in 5.4): `useMediaQuery(query)` returns a boolean, and the server renders `false`. Build `use-layout-mode.ts` on it. `QueueList` uses `(width < 48rem)` for its 88 px phone rows. In Jest, `matchMedia` always returns `false` (`jest.setup.ts`); `queue-list.test.tsx` shows a mock that changes its result. (from 5.4)
 - `QueueList` has no `onOpen` prop yet, because nothing in 5.4 opens an item: add it with the item sheet. A row click calls `onActivate(id)`; the click in the checkbox area calls only `onToggleSelect(id)` and keeps the focus where it was. (from 5.4)
+- `QueueScreen` is a column: `QueueToolbar`, then the frame of the results (`QueueListSkeleton` while they load). The toolbar stays while the results load, so an open filter menu and the focus stay: put the desktop grid (list + preview) in place of the frame, below the toolbar. `QueueSkeleton`, the Suspense fallback of the page, has a 32 px toolbar row: keep it as high as the first toolbar row, or the list moves when the screen renders. (from 6.1)
 
 ## 6.3
 
 - `QueueScreen` keeps `activeId` and `selectedIds` in local `useState` (owner's choice in 5.4): replace both with `useQueueState`. `QueueRow` is `memo` with primitive props, so pass stable callbacks (`onActivate`, `onToggleSelect`). Without an active item, `QueueList` makes the first row the tab stop, but shows no row as active. (from 5.4)
+- When the results of other filters or another sort arrive (a filter change, Back, Forward, Clear filters of the empty state), `QueueScreen` makes the first item active (`shownViewKey` in `queue-screen.tsx`). `itemsChanged` keeps the old active id when it is still loaded, so keep this rule when the reducer replaces `setActiveId`, for example with `moveTo` `first` at that point. The test "announces the results of a filter change, makes the first item active and keeps the focus" of `queue-toolbar.test.tsx` checks it: item 3 is in both result lists. (from 6.1)
+- `QueueScreen` starts `activeId` from `?item=` (owner's choice in 6.2): give the reducer the same initial state. A row click calls `activateItem`, which also opens the sheet below desktop width (it pushes `?item=`); it depends on `layoutMode`, so it changes once when the layout mode changes. (from 6.2)
 
 ## 6.4
 
@@ -133,6 +142,15 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `approveContent`, `removeContent` and `banAuthor` return the `results` in the order of the input ids. The `content` of a result is `null` only for `NOT_FOUND`; `handledBy` can also be `null` for `ALREADY_HANDLED` (an item without a non-undone action). (from 3.2)
 - `undoModeration` gives `NOT_FOUND` for a batch that is already undone, also when a parallel undo of the same batch won: handle it like `UNDO_EXPIRED` and `FORBIDDEN`. `restored` has no defined order and holds only the items that still had the status that the batch set. (from 3.2)
+- `readQueueItems` returns the cache objects with `__typename` on every object (`Content`, `ReasonCount`, `Community`, `Author`), and `restoreToQueue` needs these names to store an item, but `QueueItemFieldsFragment` does not declare them. Build the optimistic undo items with a spread (`{ ...snapshot, status: 'PENDING' }`), not from picked fields. `readQueueItems` leaves out an id whose `QueueItemFields` data is not complete, so take the snapshots before the mutation, while the item is in a list. `restoreToQueue` does not check the status: give it pending items. (from 6.4)
+
+## 7.2
+
+- The action slot is the `actions` prop of `PreviewPane` in all three layouts (owner's choice in 6.2): the pane renders it in its footer, inside a `fieldset` that is `disabled` while the item is not `PENDING`, so the buttons need no state of their own. The preview scrolls itself, so on phone its footer is the bottom bar of the full-screen sheet; do not use the `footer` of `Sheet` for it. `ItemSheet` has no `actions` prop yet: pass it through to its `PreviewPane`. (from 6.2)
+- The open sheet shows `params.item ?? activeId`. To show the next item after an action, write the next id with `setParams({ item }, { history: 'replace' })` (a push would make Back show the handled item); to close it, call the `closeItem()` of `queue-screen.tsx`, which goes back when the screen pushed the entry. (from 6.2)
+- `useQueueState(items, initialActiveId)` returns `{ activeId, selectedIds, ids, dispatch }`; `ids` is the loaded order. Dispatch `removeItems` with these `ids` before `moderation.*` runs: its optimistic response removes the items from the cache at once, and `ids` must be the order before the removal. `getNextActiveId(ids, removed, activeId)` gives the next active id without a dispatch (for the sheet). An active item that is not removed stays active; a removed active item that is not loaded (a link) gives the first remaining item. `restoreItems` makes the first restored id active and keeps the selection. (from 6.3)
+- `useQueueState` dispatches `itemsChanged` during the render in which `items` change, not in an effect: no frame shows an active id that left the list. An active id that leaves the list gives its place to the item now at its old index, else to the last item (owner's choice in 6.3). (from 6.3)
+- `QueueScreen` shows the empty state "Queue is clear" when `items` is empty, also while `hasNextPage` is true, so `QueueList` does not mount, and its loader row, which loads the next page, does not render. After an action on every loaded item, the screen says "Queue is clear" while more items wait on the server. `removeFromQueue` sets `pageInfo.endCursor` of each list that it changes to its last remaining edge with a cursor (`''` when none); a `fetchMore` with `after: ''` gets the first page and replaces the list. (from 6.4)
 
 ## 7.4
 
@@ -147,10 +165,19 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `QueueList` (`components/queue-list.tsx`) renders `div[role=listbox]` inside its own scroll container; the rows are absolutely positioned `role="option"` elements with the id `queue-row-<id>`. Put the listbox `onKeyDown` on that `div`: the rows have an ESLint exception that says the listbox handles their keys. `ref.scrollToIndex(index, options)` is the `QueueListHandle`. The tab-stop row (the active one, else the first) always stays rendered through `rangeExtractor`, also when it is scrolled away. The loader row is outside the listbox. (from 5.4)
 - `QueueList` calls `onLoadMore` itself when one of the last 10 loaded items renders (also after `End` or `j` near the end) and not after a failed page (`loadMoreFailed`). It reacts to a change of the items, not to a new `onLoadMore`: Apollo ends a failed page before `loadMoreError` is set. (from 5.4)
+- The inline preview is `PreviewPane` in a focusable scroll region "Preview" (`tabIndex={0}`); its heading is the first `h2` inside it, without `tabIndex`: give it `tabIndex={-1}` for `Enter`. `PreviewPane` remounts for each item (`key={activeId}`). (from 6.2)
+- Only the sheet (tablet and phone) writes `?item=` in 6.2. On desktop a `?item=` from a link stays after another row is clicked, and a resize to tablet then opens the sheet for the item of the URL: mirroring the active item to the URL fixes both. Below desktop the URL already holds the open item: mirror only on desktop. (from 6.2)
+- `move` and `moveTo` take the `ids` of `useQueueState`. `move` stops at the ends; without an active item, or with an active item that is not loaded, it goes to the first item. `moveTo` on an empty list sets no active item. (from 6.3)
+- A link to an item that is not loaded keeps that item active, also after the list loads (owner's choice in 6.3): the desktop preview shows it, no row is highlighted, and the first row is the tab stop. Without `?item=`, the first item becomes active when the queue loads. (from 6.3)
 
 ## 8.2
 
 - `EmptyState` gives its heading `tabIndex={-1}`: the queue's empty-state heading "Queue is clear" (level 2) is the focus target when the queue becomes empty. (from 5.4)
+- Clear filters of the empty state goes away after the click, and the focus falls to `body`. The chips and Clear all of the toolbar move the focus themselves (`FilterChips`): `focusFilters()` of `queue-toolbar.tsx` focuses the first visible filter control (Reason from `md`, Filters below). (from 6.1)
+
+## 8.3
+
+- `selectAll(ids, limit)` replaces the selection with the first `limit` ids. When those ids are all selected already, it clears the whole selection, also the ids beyond the limit. (from 6.3)
 
 ## 9.1
 
@@ -182,6 +209,10 @@ What a later task must know or do. Each heading is the ID of the task that its n
 ## 10.4
 
 - `route.test.ts`: mock `@modqueue/api` with a factory (`jest.mock('@modqueue/api', () => ({ … }))`). A plain import, `jest.mock` without a factory (automock) or `jest.requireActual` loads the real package. Its seed imports faker 10, which ships only ES modules, and the web test fails with "Must use import to load ES Module: …@faker-js/faker…". If a test needs the real package, add `@faker-js/faker` to `esmPackages` in `apps/web/jest.config.ts`. Checked with throwaway web Jest tests on 2026-11-26. (from 1.6)
+
+## 10.5
+
+- In Playwright, the queue `listbox` counts as hidden: its rows are absolutely positioned, so it has no height. Wait for `getByRole('option')`, not for the listbox. The filter menus are buttons named Reason, Type, Community, Age and "Sort: Oldest first" (the current sort); their items are `menuitemcheckbox` and `menuitemradio`. The chips are buttons "Remove filter: Spam" in the list "Active filters", next to Clear all. Below `md`, the button Filters opens the dialog "Filters" with Apply. (from 6.1)
 
 ## 11.3
 

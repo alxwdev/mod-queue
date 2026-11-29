@@ -4,8 +4,28 @@ import { VisuallyHidden } from '@/components/ui/visually-hidden';
 // More rows than the list shows on a common screen; the frame cuts off the rest.
 const ROW_COUNT = 12;
 
-/** The queue while its first page loads: fixed-size rows, so nothing moves when the items arrive. */
+/**
+ * The queue screen until it reads the URL (the Suspense fallback of the page): the first row of the
+ * toolbar, the list skeleton and the empty preview frame, so nothing moves when the screen renders.
+ */
 export function QueueSkeleton() {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      {/* The height of the first toolbar row and its count skeleton (QueueToolbar). */}
+      <div className="flex min-h-8 items-center">
+        <Skeleton className="h-3 w-24" />
+      </div>
+      {/* The grid and the preview frame of QueueScreen. */}
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(22rem,2fr)_3fr]">
+        <QueueListSkeleton />
+        <div className="hidden min-h-0 rounded-lg border border-line bg-surface lg:block" />
+      </div>
+    </div>
+  );
+}
+
+/** The queue while its first page loads: fixed-size rows, so nothing moves when the items arrive. */
+export function QueueListSkeleton() {
   return (
     <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-line bg-surface">
       <VisuallyHidden role="status">Loading the queue</VisuallyHidden>

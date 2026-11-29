@@ -30,6 +30,10 @@ export const CONTENT_PREVIEW_FIELDS = graphql(`
     ...QueueItemFields
     parentTitle
     createdAt
+    handledBy {
+      id
+      username
+    }
     reports(first: 5) {
       id
       reason

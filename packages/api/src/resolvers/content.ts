@@ -24,6 +24,17 @@ export const contentResolvers: ContentResolvers = {
     }),
   community: ({ communityId }, _args, { loaders }) => loaders.communities.load(communityId),
   author: ({ authorId }, _args, { loaders }) => loaders.authors.load(authorId),
+  // Only the preview of one item asks for it, so it needs no loader. An undo puts the item back
+  // to PENDING, so a pending item has no handler even when it has actions.
+  handledBy: async ({ id, status }, _args, { prisma }) => {
+    if (status === 'PENDING') return null;
+    const action = await prisma.modAction.findFirst({
+      where: { contentId: id, undoneAt: null },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { moderator: true },
+    });
+    return action?.moderator ?? null;
+  },
 };
 
 export const authorResolvers: AuthorResolvers = {

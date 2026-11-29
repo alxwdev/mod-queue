@@ -27,6 +27,24 @@ export const QUEUE_SEARCH_PARAMS_DEFAULTS: QueueSearchParams = {
   sort: 'OLDEST',
 };
 
+/** The patch that turns every filter off; the sort and the open item stay. */
+export const CLEARED_QUEUE_FILTERS = {
+  reasons: [],
+  types: [],
+  communities: [],
+  age: undefined,
+} satisfies Partial<QueueSearchParams>;
+
+/** Whether a reason, type, community or age filter is on. */
+export function hasQueueFilters(params: QueueSearchParams) {
+  return (
+    params.reasons.length > 0 ||
+    params.types.length > 0 ||
+    params.communities.length > 0 ||
+    params.age !== undefined
+  );
+}
+
 /** Turns the queue search params into the variables of the first `Queue` page. */
 export function toQueueVariables(params: QueueSearchParams) {
   return {
