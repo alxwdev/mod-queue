@@ -206,11 +206,15 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - The select-all checkbox is `SelectAllCheckbox` of `bulk-bar.tsx` (`selectAll` with `MAX_BULK_IDS`); the count "12 selected" is in `BulkBar`, the place for "200 selected (max per action)". Row clicks can still select more than 200 items: the API then rejects the bulk approve, and the error toast offers a Retry that fails again. (from 7.2)
 - Below md, CSS hides the row checkbox area, the select-all checkbox and the bulk bar: phone has no bulk selection (owner's choice in 7.2, backlog N4). If `x` and `Space` select on phone, nothing there shows the selection. (from 7.2)
 - `a` approves only `currentId` (`use-queue-shortcuts.ts`: the item of the open sheet, else the active item): add the selection there. The listbox `onKeyDown` of `queue-list.tsx` has no `Escape` case yet. `toggleSelect` of `queue-screen.tsx` ignores `x`, `Space` and the row checkbox on phone (owner's choice in 8.1). (from 8.1)
+- `runCommand` of `queue-screen.tsx` already moves the focus after a bulk action (to the item of `getNextActiveId`, or to the empty-state heading), so `a` on the selection needs no focus code. The root of `BulkBar` has `data-queue-region`: keep it, or `canMoveFocus()` does not let an undo move the focus from the bulk bar. (from 8.2)
 
 ## 8.4
 
 - NVDA check: while the item sheet is open, Radix sets `aria-hidden` on the toast region. Check that the toast after an action in the sheet is spoken, and that `z` undoes there (owner's choice in 7.2). (from 7.2)
 - `?` opens the shortcuts dialog only when the test renders `AppShell`, which owns the `help` handler; `QueueScreen` alone ignores `?`. After `Esc`, the focus returns to the element that had it when `?` was pressed (owner's choice in 7.5); Radix moves it in a timeout, so check it inside `waitFor`. The dialog and the header button both have the name "Keyboard shortcuts"; a test that renders `AppShell` needs the `ModeratorSwitcher` handler and the `usePathname` mock (`shortcuts-dialog.test.tsx`). (from 7.5)
+- `z` moves the focus only after the response (`undoLast()` resolves then), and only when the focus has not moved since `z` (or fell to `body`). In the triage test, wait for the focus on the restored row (`expectFocusOnRow` of `queue-screen.focus.test.tsx`) before the next key. The Undo button of a toast moves no focus: the toast is outside the queue region. (from 8.2)
+- NVDA check: in the open item sheet, after an action, `z`, `j` or `k`, a focus that was inside the preview goes to the heading of the item that the sheet now shows (owner's choice in 8.2); the sheet title and Close keep the focus. Check that the heading is read once. (from 8.2)
+- While a toast is open, the first `Esc` closes the toast, not the item sheet: Radix Toast is the top dismissable layer and closes on `Esc` when the focus is outside it. The second `Esc` closes the sheet (seen in the 8.2 browser check). The triage test and the day's demo must take this into account. (from 8.2)
 
 ## 9.1
 
@@ -225,6 +229,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - The toasts (bottom right from md, `components/ui/toast.tsx`) cover Remove… and Ban… of the preview footer at 1024–1280 px and on tablet for the 5 s of a toast: move the toasts above the footer (owner's choice in 7.2). On phone they sit above the bottom bar. (from 7.2)
 - The registry entry `submit` (`Control+Enter`, `Meta+Enter`) is for the help dialog only: `useHotkeys` ignores keys with Ctrl or Meta and keys inside a dialog without `data-hotkeys-scope="queue"`, so the moderation dialog handles `Ctrl/⌘ + Enter` itself. (from 7.4)
 - `r` and `b` have no handlers yet: add `remove` and `ban` to `useQueueShortcuts` (`use-queue-shortcuts.ts`); they act on `currentId`, as `a` does. (from 8.1)
+- `focusAfterDialog(nextId)` of the plan is `focusItem(nextId)` of `useFocusRow` (owner's choice in 8.2): the row of the item, or the empty-state heading for `null`. Call it in `onCloseAutoFocus` after `event.preventDefault()`; for a cancel, call `focusRow(activeId)`. `focusItem` moves the focus without a check. `runCommand` also sets `pendingFocusRef` while the sheet is closed, but its effect moves the focus only from the queue region or `body` (`canMoveFocus()`): while the dialog has the focus, it does nothing, and `onCloseAutoFocus` decides. (from 8.2)
 
 ## 9.3
 

@@ -1,5 +1,5 @@
 import { useQuery } from '@apollo/client/react';
-import { type ReactNode, useMemo, useRef } from 'react';
+import { type ReactNode, type Ref, useImperativeHandle, useMemo, useRef } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { QUEUE_META_QUERY } from '@/features/queue/graphql/queue.graphql';
 import { useQueueSearchParams } from '@/features/queue/hooks/use-queue-search-params';
@@ -9,6 +9,11 @@ import { formatCount } from '@/lib/format/number';
 import { FilterChips } from './filter-chips';
 import { QueueFilters } from './queue-filters';
 
+export type QueueToolbarHandle = {
+  /** Focuses the first visible filter control: Reason from md, Filters below. */
+  focusFilters: () => void;
+};
+
 type QueueToolbarProps = {
   /** The size of the filtered queue; undefined when it is not known (after an error). */
   totalCount: number | undefined;
@@ -17,13 +22,20 @@ type QueueToolbarProps = {
   selectAll: ReactNode;
   /** The bulk bar while items are selected, else null. */
   bulkBar: ReactNode;
+  ref?: Ref<QueueToolbarHandle>;
 };
 
 /**
  * The size of the queue, the filter and sort controls, and a chip for each filter that is on.
  * While items are selected, the bulk bar takes the place of the size and the controls.
  */
-export function QueueToolbar({ totalCount, isLoading, selectAll, bulkBar }: QueueToolbarProps) {
+export function QueueToolbar({
+  totalCount,
+  isLoading,
+  selectAll,
+  bulkBar,
+  ref,
+}: QueueToolbarProps) {
   const [params, setParams] = useQueueSearchParams();
   const { data, error } = useQuery(QUEUE_META_QUERY);
   const communities = data?.communities;
@@ -45,6 +57,8 @@ export function QueueToolbar({ totalCount, isLoading, selectAll, bulkBar }: Queu
       if (document.activeElement === button) return;
     }
   }
+
+  useImperativeHandle(ref, () => ({ focusFilters }));
 
   return (
     <div className="flex flex-col gap-2">

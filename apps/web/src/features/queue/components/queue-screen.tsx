@@ -39,10 +39,22 @@ import { ItemSheet } from './item-sheet';
 import { PreviewPane, type PreviewPaneHandle } from './preview-pane';
 import { QueueList, type QueueListHandle } from './queue-list';
 import { QueueListSkeleton } from './queue-skeleton';
-import { QueueToolbar } from './queue-toolbar';
+import { QueueToolbar, type QueueToolbarHandle } from './queue-toolbar';
 
 // On desktop the URL follows the active item after this pause, so holding j writes it once.
 const ITEM_URL_DELAY_MS = 150;
+
+/**
+ * A change moves the focus only from the queue region or `body`, never from the filters, menus or
+ * the header (architecture.md, "Focus and announcement rules"). The region is the list, the preview
+ * and the bulk bar (`data-queue-region`); the open item sheet moves its focus itself.
+ */
+function canMoveFocus() {
+  const focused = document.activeElement;
+  return (
+    focused === null || focused === document.body || focused.closest('[data-queue-region]') !== null
+  );
+}
 
 /**
  * The queue screen: the toolbar, the list of reported items with its loading, empty and error
@@ -56,8 +68,19 @@ export function QueueScreen() {
   // A link with `?item=` opens that item.
   const { activeId, selectedIds, ids, dispatch } = useQueueState(items, params.item ?? null);
   const listRef = useRef<QueueListHandle>(null);
-  const focusRow = useFocusRow(ids, listRef);
+  const emptyStateRef = useRef<HTMLHeadingElement>(null);
+  const { focusRow, focusItem } = useFocusRow(ids, listRef, emptyStateRef);
+  // Where the focus goes after the next render: the row of an item, or the empty-state heading
+  // (`null`). An action sets it before its items leave the list.
+  const pendingFocusRef = useRef<{ id: string | null } | null>(null);
+  // The loaded ids of the last render: the response of an undo arrives later.
+  const idsRef = useRef(ids);
+  useEffect(() => {
+    idsRef.current = ids;
+  });
   const previewRef = useRef<PreviewPaneHandle>(null);
+  const sheetPreviewRef = useRef<PreviewPaneHandle>(null);
+  const toolbarRef = useRef<QueueToolbarHandle>(null);
   const announce = useAnnounce();
   const client = useApolloClient();
   const queueVariables = toQueueVariables(params);
@@ -128,6 +151,8 @@ export function QueueScreen() {
     const nextId = getNextActiveId(ids, removed, activeId);
     // Before the mutation: its optimistic response takes the items out of `ids` at once.
     dispatch({ type: 'removeItems', removedIds: targetIds, ids });
+    // The rows are behind the open sheet, which keeps the focus.
+    if (!isSheetOpen) pendingFocusRef.current = { id: nextId };
     if (isSheetOpen && params.item !== undefined && removed.has(params.item)) {
       // Replace, not push: Back must not show the handled item again.
       if (nextId === null) {
@@ -141,6 +166,32 @@ export function QueueScreen() {
     void moderation[kind](targetIds);
   }
 
+  /** `z`: undoes the last action; its first restored item becomes active and gets the focus. */
+  function undo() {
+    const focused = document.activeElement;
+    // The promise never rejects; the hook shows the toasts.
+    void moderation.undoLast().then((result) => {
+      if (!result?.ok) return;
+      // The moderator moved the focus while the undo was on its way (j, a click): it stays there.
+      if (document.activeElement !== focused && document.activeElement !== document.body) return;
+      const restored = new Set(result.restoredIds);
+      // In list order: the API gives the items in another order.
+      const restoredIds = idsRef.current.filter((id) => restored.has(id));
+      const [firstId] = restoredIds;
+      // An item that sorts after the loaded pages is not in the list.
+      if (firstId === undefined) return;
+      dispatch({ type: 'restoreItems', restoredIds });
+      if (isSheetOpen) setParams({ item: firstId }, { history: 'replace' });
+      else pendingFocusRef.current = { id: firstId };
+    });
+  }
+
+  function clearFilters() {
+    // The button goes away with the filters: the focus goes to the filter controls.
+    toolbarRef.current?.focusFilters();
+    setParams(CLEARED_QUEUE_FILTERS, { history: 'push' });
+  }
+
   function clearSelection() {
     dispatch({ type: 'clearSelection' });
     // The bulk bar and its Clear button go away: the focus stays in the toolbar row.
@@ -148,9 +199,15 @@ export function QueueScreen() {
   }
 
   function focusActiveRow(event: Event) {
+    if (activeId === null) {
+      // The sheet closed after the last item: the queue is empty.
+      event.preventDefault();
+      focusItem(null);
+      return;
+    }
     // The active row is the tab stop, which the list always renders. An item that is not loaded
     // has no row: then Radix returns the focus to where it was.
-    const row = activeId === null ? null : document.getElementById(`queue-row-${activeId}`);
+    const row = document.getElementById(`queue-row-${activeId}`);
     if (!row) return;
     event.preventDefault();
     row.focus();
@@ -186,9 +243,29 @@ export function QueueScreen() {
     move: (delta) => navigate({ type: 'move', delta, ids }),
     toggleSelect,
     approve: (targetIds) => runCommand('approve', targetIds),
-    // The promise never rejects; the hook shows the toasts.
-    undo: () => void moderation.undoLast(),
+    undo,
   });
+
+  // After an action or an undo, the focus follows the item when the list has rendered.
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (pending === null) return;
+    pendingFocusRef.current = null;
+    if (canMoveFocus()) focusItem(pending.id);
+  });
+
+  // The sheet shows another item (an action, an undo, j or k), and the preview mounts again. A focus
+  // inside the old preview is lost, and Radix gives it to the sheet itself: it goes to the heading of
+  // the new item. The title and Close of the sheet keep the focus.
+  const shownSheetItemRef = useRef(sheetItemId);
+  useEffect(() => {
+    if (shownSheetItemRef.current === sheetItemId) return;
+    shownSheetItemRef.current = sheetItemId;
+    const focused = document.activeElement;
+    const isLost =
+      focused === null || focused === document.body || focused.getAttribute('role') === 'dialog';
+    if (isSheetOpen && isLost) sheetPreviewRef.current?.focus();
+  }, [isSheetOpen, sheetItemId]);
 
   // Desktop: the URL names the active item, so a reload or a copied link opens it again. Below
   // desktop the URL names the item of the open sheet.
@@ -240,13 +317,8 @@ export function QueueScreen() {
           description={
             hasFilters ? 'No reports match the filters.' : 'No reports are waiting for review.'
           }
-          action={
-            hasFilters && (
-              <Button onClick={() => setParams(CLEARED_QUEUE_FILTERS, { history: 'push' })}>
-                Clear filters
-              </Button>
-            )
-          }
+          action={hasFilters && <Button onClick={clearFilters}>Clear filters</Button>}
+          headingRef={emptyStateRef}
         />
       );
     }
@@ -273,6 +345,7 @@ export function QueueScreen() {
     // The toolbar stays while the results load, so the focus stays on the filter control.
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <QueueToolbar
+        ref={toolbarRef}
         totalCount={error ? undefined : totalCount}
         isLoading={isLoading}
         selectAll={
@@ -304,7 +377,11 @@ export function QueueScreen() {
        * CSS sets the columns (architecture.md, "Responsive layout"): the list, and from lg the
        * preview. Nothing moves when the layout mode is known; QueueSkeleton has the same grid.
        */}
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(22rem,2fr)_3fr]">
+      <div
+        // The list and the preview are in the queue region (canMoveFocus).
+        data-queue-region
+        className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(22rem,2fr)_3fr]"
+      >
         {isLoading ? (
           <QueueListSkeleton />
         ) : (
@@ -344,6 +421,7 @@ export function QueueScreen() {
         side={layoutMode === 'phone' ? 'full' : 'right'}
         onClose={closeItem}
         onCloseAutoFocus={focusActiveRow}
+        previewRef={sheetPreviewRef}
         actions={
           sheetItemId !== null && (
             <ActionBar onApprove={() => runCommand('approve', [sheetItemId])} />

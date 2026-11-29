@@ -64,6 +64,8 @@ export function BulkBar({ selectedCount, onApprove, onClear }: BulkBarProps) {
     <div
       role="group"
       aria-label="Bulk actions"
+      // Part of the queue region: an action or an undo may move the focus from here.
+      data-queue-region
       className="hidden min-w-0 flex-1 items-center gap-2 md:flex"
     >
       <p className="text-sm font-medium tabular-nums">{formatNumber(selectedCount)} selected</p>

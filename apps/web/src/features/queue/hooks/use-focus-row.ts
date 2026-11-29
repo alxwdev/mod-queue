@@ -6,9 +6,13 @@ const MAX_TRIES = 10;
 
 /**
  * Returns `focusRow(id)`: it scrolls the virtualized list to the row of the item and focuses the row
- * when it has rendered.
+ * when it has rendered. `focusItem(id)` also takes `null`, for the empty-state heading of the queue.
  */
-export function useFocusRow(ids: readonly string[], listRef: RefObject<QueueListHandle | null>) {
+export function useFocusRow(
+  ids: readonly string[],
+  listRef: RefObject<QueueListHandle | null>,
+  emptyStateRef: RefObject<HTMLElement | null>,
+) {
   const frameRef = useRef<number | null>(null);
 
   const cancel = useCallback(() => {
@@ -18,26 +22,44 @@ export function useFocusRow(ids: readonly string[], listRef: RefObject<QueueList
 
   useEffect(() => cancel, [cancel]);
 
-  return useCallback(
-    (id: string) => {
-      // Only the newest row gets the focus: an older wait would take it back while j is held.
+  const focusWhenRendered = useCallback(
+    (find: () => HTMLElement | null, options?: FocusOptions) => {
+      // Only the newest target gets the focus: an older wait would take it back while j is held.
       cancel();
-      const index = ids.indexOf(id);
-      if (index !== -1) listRef.current?.scrollToIndex(index, { align: 'auto' });
       let tries = 0;
       const tryFocus = () => {
         tries += 1;
-        const row = document.getElementById(`queue-row-${id}`);
-        if (row) {
+        const element = find();
+        if (element) {
           frameRef.current = null;
-          // The list has scrolled already; the browser would scroll the row to the edge of the view.
-          row.focus({ preventScroll: true });
+          element.focus(options);
         } else {
           frameRef.current = tries < MAX_TRIES ? window.requestAnimationFrame(tryFocus) : null;
         }
       };
       frameRef.current = window.requestAnimationFrame(tryFocus);
     },
-    [ids, listRef, cancel],
+    [cancel],
   );
+
+  const focusRow = useCallback(
+    (id: string) => {
+      const index = ids.indexOf(id);
+      if (index !== -1) listRef.current?.scrollToIndex(index, { align: 'auto' });
+      // The list has scrolled already; the browser would scroll the row to the edge of the view.
+      focusWhenRendered(() => document.getElementById(`queue-row-${id}`), { preventScroll: true });
+    },
+    [ids, listRef, focusWhenRendered],
+  );
+
+  /** The row of `id`, or the empty-state heading when no item is left (`null`). */
+  const focusItem = useCallback(
+    (id: string | null) => {
+      if (id === null) focusWhenRendered(() => emptyStateRef.current);
+      else focusRow(id);
+    },
+    [emptyStateRef, focusRow, focusWhenRendered],
+  );
+
+  return { focusRow, focusItem };
 }

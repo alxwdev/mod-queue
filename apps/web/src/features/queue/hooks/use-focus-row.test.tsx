@@ -13,10 +13,22 @@ function Rows({ ids }: { ids: readonly string[] }) {
   ));
 }
 
+// The heading of the empty state, which the queue renders when no item is left.
+function EmptyHeading() {
+  return <h2 tabIndex={-1}>Queue is clear</h2>;
+}
+
 function renderFocusRow(ids: readonly string[] = ['a', 'b', 'c']) {
   const handle: QueueListHandle = { scrollToIndex: jest.fn() };
-  const { result, unmount } = renderHook(() => useFocusRow(ids, { current: handle }));
-  return { focusRow: result.current, handle, unmount };
+  const emptyStateRef = {
+    get current() {
+      return screen.queryByRole('heading', { name: 'Queue is clear' });
+    },
+  };
+  const { result, unmount } = renderHook(() =>
+    useFocusRow(ids, { current: handle }, emptyStateRef),
+  );
+  return { ...result.current, handle, unmount };
 }
 
 function nextFrames(count: number) {
@@ -97,5 +109,43 @@ describe('useFocusRow', () => {
     act(() => focusRow('x'));
 
     expect(handle.scrollToIndex).not.toHaveBeenCalled();
+  });
+
+  describe('focusItem', () => {
+    it('focuses the row of an item', () => {
+      render(<Rows ids={['a', 'b']} />);
+      const { focusItem, handle } = renderFocusRow();
+
+      act(() => focusItem('b'));
+      nextFrames(1);
+
+      expect(handle.scrollToIndex).toHaveBeenCalledWith(1, { align: 'auto' });
+      expect(screen.getByRole('button', { name: 'b' })).toHaveFocus();
+    });
+
+    it('focuses the empty-state heading for no item, when the heading has rendered', () => {
+      const { rerender } = render(<Rows ids={['a']} />);
+      const { focusItem } = renderFocusRow();
+
+      act(() => focusItem(null));
+      nextFrames(MAX_FRAMES - 1);
+      rerender(<EmptyHeading />);
+      nextFrames(1);
+
+      expect(screen.getByRole('heading', { name: 'Queue is clear' })).toHaveFocus();
+    });
+
+    it('stops the wait for the empty-state heading when a row is to get the focus', () => {
+      const { rerender } = render(<Rows ids={['a']} />);
+      const { focusItem } = renderFocusRow();
+
+      act(() => focusItem(null));
+      act(() => focusItem('a'));
+      nextFrames(1);
+      rerender(<EmptyHeading />);
+      nextFrames(MAX_FRAMES);
+
+      expect(screen.getByRole('heading', { name: 'Queue is clear' })).not.toHaveFocus();
+    });
   });
 });
