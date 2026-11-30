@@ -1,5 +1,6 @@
 import { type ApolloClient, gql, type TypedDocumentNode } from '@apollo/client';
 import { useApolloClient, useQuery } from '@apollo/client/react';
+import type { BanFormValues, RemoveFormValues } from '@modqueue/shared';
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, graphql, HttpResponse, type RequestHandler } from 'msw';
@@ -33,6 +34,15 @@ const QUEUE_HEALTH_QUERY: TypedDocumentNode<QueueHealthData> = gql`
     }
   }
 `;
+
+const REMOVE: RemoveFormValues = {
+  action: 'remove',
+  removalReasonId: 'reason-spam',
+  notifyUser: true,
+  messageToUser: 'Please read the rules.',
+};
+
+const BAN: BanFormValues = { ...REMOVE, action: 'ban', duration: '7' };
 
 const MUTATIONS = new Set(['ApproveContent', 'RemoveContent', 'BanAuthor', 'UndoModeration']);
 
@@ -213,10 +223,7 @@ describe('useModeration', () => {
     const { result } = await renderLoaded();
 
     const removed = await start(() =>
-      result.current.moderation.remove(['content-00001', 'content-00002'], {
-        removalReasonId: 'reason-spam',
-        messageToUser: 'Please read the rules.',
-      }),
+      result.current.moderation.remove(['content-00001', 'content-00002'], REMOVE),
     );
 
     expect(result.current.ids.slice(0, 2)).toEqual(['content-00003', 'content-00004']);
@@ -235,6 +242,25 @@ describe('useModeration', () => {
     expect(toastWith('Removed 2 items')).toHaveTextContent('Press Z to undo.');
   });
 
+  it('sends no message when the user is not notified', async () => {
+    const mock = serve();
+    const { result } = await renderLoaded();
+
+    await run(() =>
+      result.current.moderation.remove(['content-00001'], { ...REMOVE, notifyUser: false }),
+    );
+
+    expect(mock.variablesOf('RemoveContent')).toEqual([
+      {
+        input: {
+          contentIds: ['content-00001'],
+          removalReasonId: 'reason-spam',
+          messageToUser: null,
+        },
+      },
+    ]);
+  });
+
   it.each([
     [['content-00003'], 'Banned user_3'],
     [['content-00003', 'content-00005'], 'Banned 2 authors'],
@@ -243,14 +269,25 @@ describe('useModeration', () => {
     const { result } = await renderLoaded();
 
     const banned = await start(() =>
-      result.current.moderation.ban(ids, { removalReasonId: 'reason-spam', durationDays: null }),
+      result.current.moderation.ban(ids, {
+        ...BAN,
+        duration: 'permanent',
+        confirmPermanent: true,
+      }),
     );
     expect(statusOf(result.current.client, 'content-00003')).toBe('REMOVED');
     await finish(banned);
 
     expect(result.current.ids).not.toContain('content-00003');
     expect(mock.variablesOf('BanAuthor')).toEqual([
-      { input: { contentIds: ids, removalReasonId: 'reason-spam', durationDays: null } },
+      {
+        input: {
+          contentIds: ids,
+          removalReasonId: 'reason-spam',
+          messageToUser: 'Please read the rules.',
+          durationDays: null,
+        },
+      },
     ]);
     expect(toastWith(title)).toBeInTheDocument();
   });
@@ -290,24 +327,14 @@ describe('useModeration', () => {
     const { result } = await renderLoaded();
 
     await run(() => result.current.moderation.approve(['content-00001', 'content-00002']));
-    await run(() =>
-      result.current.moderation.ban(['content-00003'], {
-        removalReasonId: 'reason-spam',
-        durationDays: 7,
-      }),
-    );
+    await run(() => result.current.moderation.ban(['content-00003'], BAN));
 
     expect(toastWith("Couldn't approve 2 items.")).toHaveTextContent("They're back in the queue.");
     expect(toastWith("Couldn't ban the author of 1 item.")).toHaveTextContent(
       "It's back in the queue.",
     );
 
-    await run(() =>
-      result.current.moderation.ban(['content-00004', 'content-00005'], {
-        removalReasonId: 'reason-spam',
-        durationDays: 7,
-      }),
-    );
+    await run(() => result.current.moderation.ban(['content-00004', 'content-00005'], BAN));
 
     expect(toastWith("Couldn't ban the authors of 2 items.")).toBeInTheDocument();
   });
@@ -536,9 +563,7 @@ describe('useModeration', () => {
     const mock = serve();
     const { result } = await renderLoaded();
     await run(() => result.current.moderation.approve(['content-00002']));
-    await run(() =>
-      result.current.moderation.remove(['content-00004'], { removalReasonId: 'reason-spam' }),
-    );
+    await run(() => result.current.moderation.remove(['content-00004'], REMOVE));
 
     // The older batch, although the newer one is on top of the stack.
     await user.click(within(toastWith('Approved')).getByRole('button', { name: 'Undo' }));
