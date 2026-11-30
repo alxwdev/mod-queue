@@ -34,8 +34,8 @@ describe('useQueueState', () => {
     const { result, rerender } = renderUseQueueState(itemsOf('a', 'b', 'c', 'd', 'e'), null);
     act(() => {
       result.current.dispatch({ type: 'activate', id: 'c' });
-      result.current.dispatch({ type: 'toggleSelect', id: 'b' });
-      result.current.dispatch({ type: 'toggleSelect', id: 'd' });
+      result.current.dispatch({ type: 'toggleSelect', id: 'b', limit: 200 });
+      result.current.dispatch({ type: 'toggleSelect', id: 'd', limit: 200 });
     });
 
     // Item c leaves the list: item d moves up into its place.

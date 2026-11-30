@@ -49,24 +49,34 @@ export function SelectAllCheckbox({
   );
 }
 
+/** The size of the selection; it names the limit of an action when the selection reaches it. */
+export function formatSelectedCount(count: number) {
+  const label = `${formatNumber(count)} selected`;
+  return count >= MAX_BULK_IDS ? `${label} (max per action)` : label;
+}
+
 type BulkBarProps = {
   selectedCount: number;
   onApprove: () => void;
   onClear: () => void;
+  ref?: Ref<HTMLDivElement>;
 };
 
 /**
  * The actions for the selected items. It takes the place of the count and the filters in the
  * first toolbar row, so the list does not move. Phone has no bulk selection (backlog N4).
  */
-export function BulkBar({ selectedCount, onApprove, onClear }: BulkBarProps) {
+export function BulkBar({ selectedCount, onApprove, onClear, ref }: BulkBarProps) {
   return (
     <div
+      ref={ref}
       role="group"
       aria-label="Bulk actions"
+      // Part of the queue region: an action or an undo may move the focus from here.
+      data-queue-region
       className="hidden min-w-0 flex-1 items-center gap-2 md:flex"
     >
-      <p className="text-sm font-medium tabular-nums">{formatNumber(selectedCount)} selected</p>
+      <p className="text-sm font-medium tabular-nums">{formatSelectedCount(selectedCount)}</p>
       <ActionBar placement="bulk-bar" onApprove={onApprove} />
       <Button variant="ghost" size="sm" className="ml-auto" onClick={onClear}>
         Clear

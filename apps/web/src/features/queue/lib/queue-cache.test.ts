@@ -1,6 +1,6 @@
 import { gql, InMemoryCache, type TypedDocumentNode } from '@apollo/client';
 import type { QueueSort } from '@modqueue/shared';
-import { QUEUE_QUERY } from '@/features/queue/graphql/queue.graphql';
+import { QUEUE_ITEM_FIELDS, QUEUE_QUERY } from '@/features/queue/graphql/queue.graphql';
 import {
   QUEUE_SEARCH_PARAMS_DEFAULTS,
   type QueueSearchParams,
@@ -53,6 +53,14 @@ function item(id: string, minute: number, reportCount = 1, overrides: Partial<Qu
     reportCount,
     ...overrides,
   });
+}
+
+const oldestLoaded = [item('10', 1), item('30', 3), item('50', 5)];
+const newestLoaded = [item('50', 5), item('30', 3), item('10', 1)];
+
+/** Removes the items as the app does: with their data, read from the cache before the action. */
+function remove(cache: InMemoryCache, ids: string[]) {
+  removeFromQueue(cache, ids, readQueueItems(cache, ids), NOW);
 }
 
 /** A page of the given items, in the given order, with the API's edges and page info. */
@@ -119,7 +127,7 @@ describe('removeFromQueue', () => {
     writePage(cache, spam, buildQueuePage(3, { totalCount: 3 }));
     writePage(cache, newest, buildQueuePage(3, { after: 'cursor-5', totalCount: 8 }));
 
-    removeFromQueue(cache, ['content-00002', 'content-00004']);
+    remove(cache, ['content-00002', 'content-00004']);
 
     expect(readIds(cache, oldest)).toEqual(['content-00001', 'content-00003', 'content-00005']);
     expect(readQueue(cache, oldest)?.totalCount).toBe(118);
@@ -133,7 +141,7 @@ describe('removeFromQueue', () => {
     const cache = createCache();
     writePage(cache, variables(), buildQueuePage(5, { totalCount: 120 }));
 
-    removeFromQueue(cache, ['content-00002']);
+    remove(cache, ['content-00002']);
 
     expect(readQueue(cache)?.pageInfo).toMatchObject({ hasNextPage: true, endCursor: 'cursor-5' });
   });
@@ -142,7 +150,7 @@ describe('removeFromQueue', () => {
     const cache = createCache();
     writePage(cache, variables(), buildQueuePage(5, { totalCount: 120 }));
 
-    removeFromQueue(cache, ['content-00004', 'content-00005']);
+    remove(cache, ['content-00004', 'content-00005']);
 
     expect(readQueue(cache)?.pageInfo).toMatchObject({ hasNextPage: true, endCursor: 'cursor-3' });
   });
@@ -151,7 +159,7 @@ describe('removeFromQueue', () => {
     const cache = createCache();
     writePage(cache, variables(), buildQueuePage(2, { totalCount: 120 }));
 
-    removeFromQueue(cache, ['content-00001', 'content-00002']);
+    remove(cache, ['content-00001', 'content-00002']);
 
     expect(readQueue(cache)).toMatchObject({
       edges: [],
@@ -164,10 +172,10 @@ describe('removeFromQueue', () => {
     const cache = createCache();
     writePage(cache, variables(), buildQueuePage(5, { totalCount: 120 }));
     const third = readQueueItems(cache, ['content-00003']);
-    removeFromQueue(cache, ['content-00003']);
+    remove(cache, ['content-00003']);
     restoreToQueue(cache, variables(), third, NOW);
 
-    removeFromQueue(cache, ['content-00004', 'content-00005']);
+    remove(cache, ['content-00004', 'content-00005']);
 
     expect(readIds(cache)).toEqual(['content-00001', 'content-00002', 'content-00003']);
     expect(readQueue(cache)?.pageInfo.endCursor).toBe('cursor-2');
@@ -178,10 +186,11 @@ describe('removeFromQueue', () => {
     const vars = variables();
     writePage(cache, vars, buildQueuePage(5, { totalCount: 120 }));
     const tail = readQueueItems(cache, ['content-00004', 'content-00005']);
-    removeFromQueue(cache, ['content-00004', 'content-00005']);
+    remove(cache, ['content-00004', 'content-00005']);
     // An undo before the next page: the items sort after the last loaded one, so they wait for it.
     restoreToQueue(cache, vars, tail, NOW);
     expect(readIds(cache, vars)).toEqual(['content-00001', 'content-00002', 'content-00003']);
+    expect(readQueue(cache, vars)?.totalCount).toBe(120);
 
     const after = readQueue(cache, vars)?.pageInfo.endCursor ?? null;
     cache.writeQuery({
@@ -199,6 +208,98 @@ describe('removeFromQueue', () => {
       'content-00006',
     ]);
   });
+
+  // A list counts an item that it has not loaded when the item matches its filter and sorts after
+  // its last loaded item while a next page exists: that page would bring it.
+  it('lowers totalCount for an item that the list counts but has not loaded', () => {
+    const cache = createCache();
+    writePage(cache, variables(), pageOf(oldestLoaded, { hasNextPage: true, totalCount: 10 }));
+
+    removeFromQueue(cache, ['60'], [item('60', 6)], NOW);
+
+    expect(readIds(cache)).toEqual(['10', '30', '50']);
+    expect(readQueue(cache)?.totalCount).toBe(9);
+    expect(readQueue(cache)?.pageInfo.endCursor).toBe('cursor-50');
+  });
+
+  it.each([
+    { name: 'no next page exists', hasNextPage: false, removed: item('60', 6), reasons: [] },
+    {
+      name: 'it sorts before the last loaded item',
+      hasNextPage: true,
+      removed: item('40', 4),
+      reasons: [],
+    },
+    // The fixture items are reported for spam only.
+    {
+      name: 'it does not match the filter',
+      hasNextPage: true,
+      removed: item('60', 6),
+      reasons: ['OFF_TOPIC' as const],
+    },
+  ])(
+    'keeps totalCount for an item that is not loaded when $name',
+    ({ hasNextPage, removed, reasons }) => {
+      const cache = createCache();
+      const vars = variables({ reasons });
+      writePage(cache, vars, pageOf(oldestLoaded, { hasNextPage, totalCount: 10 }));
+
+      removeFromQueue(cache, [removed.id], [removed], NOW);
+
+      expect(readQueue(cache, vars)?.totalCount).toBe(10);
+    },
+  );
+
+  it('keeps totalCount for an item that is not removed, such as one that the API did not find', () => {
+    const cache = createCache();
+    writePage(cache, variables(), pageOf(oldestLoaded, { hasNextPage: true, totalCount: 10 }));
+
+    removeFromQueue(cache, [], [item('60', 6)], NOW);
+
+    expect(readQueue(cache)?.totalCount).toBe(10);
+  });
+
+  it('counts a loaded item once, also when its data now sorts after the last loaded item', () => {
+    const cache = createCache();
+    const vars = variables({ sort: 'MOST_REPORTED' });
+    writePage(
+      cache,
+      vars,
+      pageOf([item('10', 1, 9), item('30', 2, 5), item('50', 3, 5)], {
+        hasNextPage: true,
+        totalCount: 10,
+      }),
+    );
+    // A refetch of the preview brings a new count of reports; the list keeps its order.
+    cache.writeFragment({ fragment: QUEUE_ITEM_FIELDS, data: item('10', 1, 1) });
+
+    remove(cache, ['10']);
+
+    expect(readIds(cache, vars)).toEqual(['30', '50']);
+    expect(readQueue(cache, vars)?.totalCount).toBe(9);
+  });
+
+  it('keeps totalCount for an item that is not loaded when its data is unknown', () => {
+    const cache = createCache();
+    writePage(cache, variables(), pageOf(oldestLoaded, { hasNextPage: true, totalCount: 10 }));
+
+    removeFromQueue(cache, ['60'], [], NOW);
+
+    expect(readQueue(cache)?.totalCount).toBe(10);
+  });
+
+  it('takes the sort of each stored list', () => {
+    const cache = createCache();
+    const newest = variables({ sort: 'NEWEST' });
+    writePage(cache, variables(), pageOf(oldestLoaded, { hasNextPage: true, totalCount: 10 }));
+    writePage(cache, newest, pageOf(newestLoaded, { hasNextPage: true, totalCount: 10 }));
+
+    // Item 60 is the newest: after the loaded items when the oldest come first, before them else.
+    removeFromQueue(cache, ['60'], [item('60', 6)], NOW);
+
+    expect(readQueue(cache)?.totalCount).toBe(9);
+    expect(readQueue(cache, newest)?.totalCount).toBe(10);
+  });
 });
 
 describe('restoreToQueue', () => {
@@ -210,8 +311,6 @@ describe('restoreToQueue', () => {
     order: string[];
   };
 
-  const oldestLoaded = [item('10', 1), item('30', 3), item('50', 5)];
-  const newestLoaded = [item('50', 5), item('30', 3), item('10', 1)];
   const mostReportedLoaded = [
     item('10', 1, 9),
     item('30', 2, 5),
@@ -315,14 +414,14 @@ describe('restoreToQueue', () => {
     expect(readQueue(cache, vars)?.totalCount).toBe(3);
   });
 
-  it('skips an item after the last loaded one while a next page exists: that page brings it', () => {
+  it('counts an item after the last loaded one while a next page exists, but leaves it to that page', () => {
     const cache = createCache();
     writePage(cache, variables(), pageOf(oldestLoaded, { hasNextPage: true, totalCount: 10 }));
 
     restoreToQueue(cache, variables(), [item('60', 6), item('40', 4)], NOW);
 
     expect(readIds(cache)).toEqual(['10', '30', '40', '50']);
-    expect(readQueue(cache)?.totalCount).toBe(11);
+    expect(readQueue(cache)?.totalCount).toBe(12);
   });
 
   it('puts an item after the last loaded one when no next page exists', () => {
@@ -369,7 +468,7 @@ describe('restoreToQueue', () => {
     const cache = createCache();
     writePage(cache, variables(), buildQueuePage(3));
     const snapshots = readQueueItems(cache, ['content-00002']);
-    removeFromQueue(cache, ['content-00002']);
+    remove(cache, ['content-00002']);
     cache.gc();
     expect(Object.keys(cache.extract())).not.toContain('Content:content-00002');
 

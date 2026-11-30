@@ -197,16 +197,23 @@ describe('queueReducer', () => {
       {
         name: 'toggleSelect selects an item',
         state: state('a', ['b']),
-        action: { type: 'toggleSelect', id: 'c' },
+        action: { type: 'toggleSelect', id: 'c', limit: 2 },
         activeId: 'a',
         selected: ['b', 'c'],
       },
       {
         name: 'toggleSelect deselects a selected item',
         state: state('a', ['b', 'c']),
-        action: { type: 'toggleSelect', id: 'b' },
+        action: { type: 'toggleSelect', id: 'b', limit: 2 },
         activeId: 'a',
         selected: ['c'],
+      },
+      {
+        name: 'toggleSelect selects no item beyond the limit',
+        state: state('a', ['b', 'c']),
+        action: { type: 'toggleSelect', id: 'd', limit: 2 },
+        activeId: 'a',
+        selected: ['b', 'c'],
       },
       {
         name: 'selectAll selects the first ids up to the limit, in place of the selection',

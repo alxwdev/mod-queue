@@ -320,9 +320,9 @@ describe('QueueScreen preview on desktop', () => {
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Post 3' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'No report selected' })).not.toBeInTheDocument();
-    // Desktop: the preview is inline, no sheet opens and the URL stays.
+    // Desktop: the preview is inline and no sheet opens; the URL names the active item (task 8.1).
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(window.location.search).toBe('');
+    await waitFor(() => expect(window.location.search).toBe('?item=content-00003'));
   });
 
   it('loads the preview of the next item, so it shows at once when that item opens', async () => {

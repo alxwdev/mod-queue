@@ -84,13 +84,19 @@ function optimisticPayload(command: Command): ModerationPayload {
 }
 
 // Runs for the optimistic response (every item APPLIED) and again for the server's results.
-function updateQueue(cache: ApolloCache, payload: ModerationPayload | undefined) {
+function updateQueue(
+  cache: ApolloCache,
+  payload: ModerationPayload | undefined,
+  snapshots: readonly QueueItemFieldsFragment[],
+) {
   if (!payload) return;
   removeFromQueue(
     cache,
     payload.results
       .filter((result) => result.outcome !== 'NOT_FOUND')
       .map((result) => result.contentId),
+    snapshots,
+    new Date(),
   );
   if (payload.batchId !== OPTIMISTIC_BATCH_ID) evictQueueAggregates(cache);
 }
@@ -102,7 +108,11 @@ function dataOf<T>(data: T | undefined): T {
   return data;
 }
 
-async function sendCommand(client: ApolloClient, command: Command): Promise<ModerationPayload> {
+async function sendCommand(
+  client: ApolloClient,
+  command: Command,
+  snapshots: readonly QueueItemFieldsFragment[],
+): Promise<ModerationPayload> {
   const contentIds = [...command.ids];
   const optimistic = optimisticPayload(command);
   switch (command.kind) {
@@ -111,7 +121,7 @@ async function sendCommand(client: ApolloClient, command: Command): Promise<Mode
         mutation: APPROVE_CONTENT_MUTATION,
         variables: { input: { contentIds } },
         optimisticResponse: { approveContent: optimistic },
-        update: (cache, result) => updateQueue(cache, result.data?.approveContent),
+        update: (cache, result) => updateQueue(cache, result.data?.approveContent, snapshots),
       });
       return dataOf(data).approveContent;
     }
@@ -120,7 +130,7 @@ async function sendCommand(client: ApolloClient, command: Command): Promise<Mode
         mutation: REMOVE_CONTENT_MUTATION,
         variables: { input: { contentIds, ...command.values } },
         optimisticResponse: { removeContent: optimistic },
-        update: (cache, result) => updateQueue(cache, result.data?.removeContent),
+        update: (cache, result) => updateQueue(cache, result.data?.removeContent, snapshots),
       });
       return dataOf(data).removeContent;
     }
@@ -129,7 +139,7 @@ async function sendCommand(client: ApolloClient, command: Command): Promise<Mode
         mutation: BAN_AUTHOR_MUTATION,
         variables: { input: { contentIds, ...command.values } },
         optimisticResponse: { banAuthor: optimistic },
-        update: (cache, result) => updateQueue(cache, result.data?.banAuthor),
+        update: (cache, result) => updateQueue(cache, result.data?.banAuthor, snapshots),
       });
       return dataOf(data).banAuthor;
     }
@@ -251,7 +261,7 @@ async function runCommand(context: ModerationContext, command: Command): Promise
   const snapshots = readQueueItems(client.cache, command.ids);
   let payload: ModerationPayload;
   try {
-    payload = await sendCommand(client, command);
+    payload = await sendCommand(client, command, snapshots);
   } catch (error) {
     // Apollo has dropped the optimistic layer, so the items are in the lists again.
     toast.show({

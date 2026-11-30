@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { type ComponentProps, createRef } from 'react';
@@ -23,6 +23,9 @@ function renderList(overrides: Partial<QueueListProps> = {}) {
     onLoadMore: jest.fn(),
     onActivate: jest.fn(),
     onToggleSelect: jest.fn(),
+    onMove: jest.fn(),
+    onMoveTo: jest.fn(),
+    onOpen: jest.fn(),
     ...overrides,
   };
   return { ...render(<QueueList {...props} />), props };
@@ -174,6 +177,53 @@ describe('QueueList', () => {
     });
 
     expect(second()).toHaveStyle({ height: '88px', transform: 'translateY(88px)' });
+  });
+
+  // The screen tests (queue-screen.keyboard.test.tsx) check the moves; here, the focused row.
+  it('toggles and opens the focused row, also when another item is active', async () => {
+    const user = userEvent.setup();
+    const items = buildItems(10);
+    // A link to an item that is not loaded keeps it active; the first row is then the tab stop.
+    const { props } = renderList({ items, activeId: 'content-09999' });
+
+    await user.tab();
+    await user.keyboard(' ');
+    await user.keyboard('{Enter}');
+
+    expect(screen.getAllByRole('option')[0]).toHaveFocus();
+    expect(props.onToggleSelect).toHaveBeenCalledWith('content-00001');
+    expect(props.onOpen).toHaveBeenCalledWith('content-00001');
+  });
+
+  it.each(['ArrowDown', 'ArrowUp', 'Home', 'End', ' ', 'Enter'])(
+    'keeps the browser from scrolling the list on %p',
+    (key) => {
+      renderList();
+
+      // fireEvent returns false when a handler prevents the default.
+      expect(fireEvent.keyDown(screen.getAllByRole('option')[0]!, { key })).toBe(false);
+    },
+  );
+
+  it('leaves the other keys to the browser', () => {
+    renderList();
+
+    expect(fireEvent.keyDown(screen.getAllByRole('option')[0]!, { key: 'Tab' })).toBe(true);
+  });
+
+  it('ignores the listbox keys with a modifier', async () => {
+    const user = userEvent.setup();
+    const { props } = renderList();
+    await user.tab();
+
+    await user.keyboard('{Shift>}{ArrowDown}{/Shift}');
+    await user.keyboard('{Control>}{End}{/Control}');
+    await user.keyboard('{Alt>}{Enter}{/Alt}');
+    await user.keyboard('{Meta>}{ArrowUp}{/Meta}');
+
+    expect(props.onMove).not.toHaveBeenCalled();
+    expect(props.onMoveTo).not.toHaveBeenCalled();
+    expect(props.onOpen).not.toHaveBeenCalled();
   });
 
   it('does not load more without a next page', () => {

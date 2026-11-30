@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Sheet } from '@/components/ui/sheet';
-import { PreviewPane } from './preview-pane';
+import { PreviewPane, type PreviewPaneHandle } from './preview-pane';
 
 type ItemSheetProps = {
   open: boolean;
@@ -14,6 +14,8 @@ type ItemSheetProps = {
   onCloseAutoFocus: (event: Event) => void;
   /** The action bar in the preview footer; on phone it is the bottom bar of the sheet. */
   actions?: ReactNode;
+  /** The preview of the item that the sheet shows. */
+  previewRef?: Ref<PreviewPaneHandle>;
 };
 
 /** The preview of a queue item in a sheet, below desktop width. */
@@ -24,6 +26,7 @@ export function ItemSheet({
   onClose,
   onCloseAutoFocus,
   actions,
+  previewRef,
 }: ItemSheetProps) {
   return (
     <Sheet
@@ -40,7 +43,7 @@ export function ItemSheet({
       data-hotkeys-scope="queue"
     >
       {contentId !== null && (
-        <PreviewPane key={contentId} contentId={contentId} actions={actions} />
+        <PreviewPane ref={previewRef} key={contentId} contentId={contentId} actions={actions} />
       )}
     </Sheet>
   );

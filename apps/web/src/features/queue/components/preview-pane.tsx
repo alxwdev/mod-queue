@@ -1,7 +1,7 @@
 import { useQuery } from '@apollo/client/react';
 import { CONTENT_TYPE_LABELS } from '@modqueue/shared';
 import { FileText, MessageSquare } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { Badge } from '@/components/ui/badge';
@@ -20,26 +20,39 @@ const STATUS_LABELS: Record<ContentStatus, string> = {
 };
 const STATUS_VARIANTS = { PENDING: 'neutral', APPROVED: 'success', REMOVED: 'danger' } as const;
 
+export type PreviewPaneHandle = {
+  /** Focuses the heading of the item, or the Preview region while the details load. */
+  focus: () => void;
+};
+
 type PreviewPaneProps = {
   contentId: string;
   /** The action bar (task 7.2). Its controls are off while the item is not pending. */
   actions?: ReactNode;
+  ref?: Ref<PreviewPaneHandle>;
 };
 
 /**
  * The details of one queue item: header, content, reports and author, then the action bar. Only
  * the details scroll, so the action bar stays at the bottom.
  */
-export function PreviewPane({ contentId, actions }: PreviewPaneProps) {
+export function PreviewPane({ contentId, actions, ref }: PreviewPaneProps) {
   const { data, error, refetch } = useQuery(CONTENT_PREVIEW_QUERY, {
     variables: { id: contentId },
   });
   // The ages count from the time the pane opened; a parent remounts it for another item.
   const [now] = useState(Date.now);
   const content = data?.content;
+  const regionRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useImperativeHandle(
+    ref,
+    () => ({ focus: () => (headingRef.current ?? regionRef.current)?.focus() }),
+    [],
+  );
 
   function renderDetails() {
-    if (content) return <ContentDetails content={content} now={now} />;
+    if (content) return <ContentDetails content={content} now={now} headingRef={headingRef} />;
     if (error) {
       return (
         <ErrorState
@@ -64,6 +77,7 @@ export function PreviewPane({ contentId, actions }: PreviewPaneProps) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <section
+        ref={regionRef}
         aria-label="Preview"
         // Focusable, so the keyboard can scroll the text: the details have no controls.
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
@@ -84,7 +98,15 @@ export function PreviewPane({ contentId, actions }: PreviewPaneProps) {
   );
 }
 
-function ContentDetails({ content, now }: { content: ContentPreviewFieldsFragment; now: number }) {
+function ContentDetails({
+  content,
+  now,
+  headingRef,
+}: {
+  content: ContentPreviewFieldsFragment;
+  now: number;
+  headingRef: Ref<HTMLHeadingElement>;
+}) {
   const { type, status, handledBy, author } = content;
   const TypeIcon = type === 'POST' ? FileText : MessageSquare;
   const statusText =
@@ -108,7 +130,8 @@ function ContentDetails({ content, now }: { content: ContentPreviewFieldsFragmen
             {statusText}
           </Badge>
         </div>
-        <h2 className="text-lg font-semibold break-words">
+        {/* Enter on a queue row moves the focus here (task 8.1). */}
+        <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold break-words">
           {type === 'POST' && content.title !== null
             ? content.title
             : `Comment by ${author.username}`}

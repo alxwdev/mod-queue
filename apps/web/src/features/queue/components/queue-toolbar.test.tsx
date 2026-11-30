@@ -45,6 +45,17 @@ async function renderScreen(route = '/queue') {
   return { user, container: view.container, rerender: () => view.rerender(<QueueScreen />) };
 }
 
+/**
+ * The filters and the sort in the URL. The active item (`item`) is left out: on desktop the URL
+ * follows the active row (task 8.1).
+ */
+function filterSearch() {
+  const params = new URLSearchParams(window.location.search);
+  params.delete('item');
+  const search = params.toString().replaceAll('%2C', ',');
+  return search === '' ? '' : `?${search}`;
+}
+
 function rowsOf() {
   return within(screen.getByRole('listbox', { name: 'Report queue' })).getAllByRole('option');
 }
@@ -76,7 +87,7 @@ describe('QueueToolbar', () => {
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'Spam' }));
     rerender();
 
-    expect(window.location.search).toBe('?reasons=SPAM');
+    expect(filterSearch()).toBe('?reasons=SPAM');
     // Each change is a history entry, so Back takes it back.
     expect(window.history.length).toBe(historyLength + 1);
     expect(screen.getByRole('menuitemcheckbox', { name: 'Spam' })).toBeChecked();
@@ -85,7 +96,7 @@ describe('QueueToolbar', () => {
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'Off-topic' }));
     rerender();
 
-    expect(window.location.search).toBe('?reasons=OFF_TOPIC,SPAM');
+    expect(filterSearch()).toBe('?reasons=OFF_TOPIC,SPAM');
     await waitFor(() =>
       expect(requests.at(-1)).toMatchObject({ filter: { reasons: ['OFF_TOPIC', 'SPAM'] } }),
     );
@@ -129,7 +140,7 @@ describe('QueueToolbar', () => {
     await user.click(await screen.findByRole(role, { name: item }));
     rerender();
 
-    expect(window.location.search).toBe(search);
+    expect(filterSearch()).toBe(search);
     await waitFor(() => expect(requests.at(-1)).toMatchObject(variables));
   });
 
@@ -142,7 +153,7 @@ describe('QueueToolbar', () => {
     await user.click(screen.getByRole('menuitemradio', { name: 'Any age' }));
     rerender();
 
-    expect(window.location.search).toBe('');
+    expect(filterSearch()).toBe('');
     // The count comes back with the new results.
     expect(await screen.findByText('120 reports')).toBeInTheDocument();
   });
@@ -182,7 +193,7 @@ describe('QueueToolbar', () => {
     await user.click(chipList().getByRole('button', { name: 'Remove filter: Post' }));
     rerender();
 
-    expect(window.location.search).toBe('?reasons=SPAM&communities=budget-travel&age=LAST_HOUR');
+    expect(filterSearch()).toBe('?reasons=SPAM&communities=budget-travel&age=LAST_HOUR');
     expect(
       chipList().queryByRole('button', { name: 'Remove filter: Post' }),
     ).not.toBeInTheDocument();
@@ -217,7 +228,7 @@ describe('QueueToolbar', () => {
     rerender();
     await screen.findByText('120 reports');
 
-    expect(window.location.search).toBe('');
+    expect(filterSearch()).toBe('');
     expect(screen.getByRole('button', { name: 'Reason' })).toHaveFocus();
   });
 
@@ -232,7 +243,7 @@ describe('QueueToolbar', () => {
     await screen.findByText('120 reports');
 
     // The sort is not a filter.
-    expect(window.location.search).toBe('?sort=NEWEST');
+    expect(filterSearch()).toBe('?sort=NEWEST');
     expect(screen.queryByRole('list', { name: 'Active filters' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reason' })).toHaveFocus();
   });
@@ -343,12 +354,12 @@ describe('QueueToolbar', () => {
       await user.click(await sheet.findByRole('checkbox', { name: 'Budget Travel' }));
       await user.click(sheet.getByRole('radio', { name: 'Newest first' }));
       // Nothing changes before Apply.
-      expect(window.location.search).toBe('');
+      expect(filterSearch()).toBe('');
 
       await user.click(sheet.getByRole('button', { name: 'Apply' }));
       rerender();
 
-      expect(window.location.search).toBe('?reasons=SPAM&communities=budget-travel&sort=NEWEST');
+      expect(filterSearch()).toBe('?reasons=SPAM&communities=budget-travel&sort=NEWEST');
       expect(screen.queryByRole('dialog', { name: 'Filters' })).not.toBeInTheDocument();
       await waitFor(() => expect(screen.getByRole('button', { name: 'Filters' })).toHaveFocus());
       await waitFor(() =>
@@ -370,7 +381,7 @@ describe('QueueToolbar', () => {
       await user.click(sheet.getByRole('checkbox', { name: 'Spam' }));
       await user.keyboard('{Escape}');
 
-      expect(window.location.search).toBe('?types=POST&age=LAST_HOUR');
+      expect(filterSearch()).toBe('?types=POST&age=LAST_HOUR');
       await user.click(screen.getByRole('button', { name: 'Filters' }));
       sheet = within(screen.getByRole('dialog', { name: 'Filters' }));
       expect(sheet.getByRole('checkbox', { name: 'Spam' })).not.toBeChecked();
