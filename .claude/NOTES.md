@@ -49,6 +49,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `pnpm dev` once served CSS without a Tailwind class from the second of two quick edits (`w-2/5`), also after a page reload. If a new utility class has no effect in the browser, look for it in the served CSS and restart `pnpm dev`. (from 7.5)
 - `focusRow` focuses a row on the next animation frame, and the listbox gives `Space` and `Enter` to the focused row. In Jest, after `j`, `k` or an arrow key, wait for the focus (`expectFocusOnRow` in `queue-screen.keyboard.test.tsx`) before such a key, or it reaches the row before. (from 8.1)
 - On desktop the URL follows the active item 150 ms after each change (`?item=`, `replaceState`), also the first item after the load. A desktop test that checks `window.location.search` must leave out `item` (`filterSearch()` in `queue-toolbar.test.tsx`) or wait for it. (from 8.1)
+- To test a pause in a page test, load the page with the real clock, wait until the preview shows its item, then call `jest.useFakeTimers()` and use `userEvent.setup({ delay: null })` and `act(() => jest.advanceTimersByTime(ms))` (`renderWithStoppedClock` in `queue-screen.bulk.test.tsx`). While the clock is stopped, a new preview stays on "Loading the report", whose spinner is a `status` too. (from 8.3)
 
 ## 2.4
 
@@ -215,6 +216,9 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `z` moves the focus only after the response (`undoLast()` resolves then), and only when the focus has not moved since `z` (or fell to `body`). In the triage test, wait for the focus on the restored row (`expectFocusOnRow` of `queue-screen.focus.test.tsx`) before the next key. The Undo button of a toast moves no focus: the toast is outside the queue region. (from 8.2)
 - NVDA check: in the open item sheet, after an action, `z`, `j` or `k`, a focus that was inside the preview goes to the heading of the item that the sheet now shows (owner's choice in 8.2); the sheet title and Close keep the focus. Check that the heading is read once. (from 8.2)
 - While a toast is open, the first `Esc` closes the toast, not the item sheet: Radix Toast is the top dismissable layer and closes on `Esc` when the focus is outside it. The second `Esc` closes the sheet (seen in the 8.2 browser check). The triage test and the day's demo must take this into account. (from 8.2)
+- The size of the selection ("1 selected") is in the polite live region 500 ms after the last `x`, so `getByText('1 selected')` then finds the bulk bar and the region: look inside the group "Bulk actions". `a` within the 500 ms cancels the announcement. The check with shortcuts off can use `Esc`: it clears the selection also then. (from 8.3)
+- One `Esc` in the queue while a toast is open closes the toast and clears the selection (Radix Toast does not prevent the key). A focused toast (`F8`) keeps `Esc` for itself. (from 8.3)
+- NVDA check: after `x` the row says "selected" / "not selected" and then the announcer says the count; check that this is not too much, and that "200 selected (max per action)" is read when `x` cannot select one more item. (from 8.3)
 
 ## 9.1
 
@@ -230,6 +234,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - The registry entry `submit` (`Control+Enter`, `Meta+Enter`) is for the help dialog only: `useHotkeys` ignores keys with Ctrl or Meta and keys inside a dialog without `data-hotkeys-scope="queue"`, so the moderation dialog handles `Ctrl/⌘ + Enter` itself. (from 7.4)
 - `r` and `b` have no handlers yet: add `remove` and `ban` to `useQueueShortcuts` (`use-queue-shortcuts.ts`); they act on `currentId`, as `a` does. (from 8.1)
 - `focusAfterDialog(nextId)` of the plan is `focusItem(nextId)` of `useFocusRow` (owner's choice in 8.2): the row of the item, or the empty-state heading for `null`. Call it in `onCloseAutoFocus` after `event.preventDefault()`; for a cancel, call `focusRow(activeId)`. `focusItem` moves the focus without a check. `runCommand` also sets `pendingFocusRef` while the sheet is closed, but its effect moves the focus only from the queue region or `body` (`canMoveFocus()`): while the dialog has the focus, it does nothing, and `onCloseAutoFocus` decides. (from 8.2)
+- `r` and `b` act on the selection like `a` (`selectedIds` of `useQueueShortcuts`, else `currentId`); the note of 8.1 that names only `currentId` is out of date. `selectedIds` is `bulkIds` of `queue-screen.tsx`: in list order, at most 200, empty on phone. `runCommand` calls `setSelectionChanges(0)`, so the count is not announced after an action. While items are selected, `hasShortcuts={false}` takes `aria-keyshortcuts` from the preview and sheet buttons, which still act on their own item. (from 8.3)
 
 ## 9.3
 

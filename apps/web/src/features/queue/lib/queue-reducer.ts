@@ -11,7 +11,8 @@ export type QueueUiAction =
   | { type: 'move'; delta: 1 | -1; ids: readonly string[] }
   | { type: 'moveTo'; position: 'first' | 'last'; ids: readonly string[] }
   | { type: 'activate'; id: string }
-  | { type: 'toggleSelect'; id: string }
+  // `limit` is the largest size of the selection.
+  | { type: 'toggleSelect'; id: string; limit: number }
   | { type: 'selectAll'; ids: readonly string[]; limit: number }
   | { type: 'clearSelection' }
   // `ids` is the order before the removal.
@@ -80,8 +81,9 @@ export function queueReducer(state: QueueUiState, action: QueueUiAction): QueueU
       return { ...state, activeId: action.id };
     case 'toggleSelect': {
       const selectedIds = new Set(state.selectedIds);
-      if (!selectedIds.delete(action.id)) selectedIds.add(action.id);
-      return { ...state, selectedIds };
+      if (selectedIds.delete(action.id)) return { ...state, selectedIds };
+      if (selectedIds.size >= action.limit) return state;
+      return { ...state, selectedIds: selectedIds.add(action.id) };
     }
     case 'selectAll': {
       const first = action.ids.slice(0, action.limit);

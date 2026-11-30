@@ -34,7 +34,7 @@ import {
 import { formatCount } from '@/lib/format/number';
 import { useLayoutMode } from '@/lib/hooks/use-layout-mode';
 import { ActionBar } from './action-bar';
-import { BulkBar, SelectAllCheckbox } from './bulk-bar';
+import { BulkBar, formatSelectedCount, SelectAllCheckbox } from './bulk-bar';
 import { ItemSheet } from './item-sheet';
 import { PreviewPane, type PreviewPaneHandle } from './preview-pane';
 import { QueueList, type QueueListHandle } from './queue-list';
@@ -43,6 +43,8 @@ import { QueueToolbar, type QueueToolbarHandle } from './queue-toolbar';
 
 // On desktop the URL follows the active item after this pause, so holding j writes it once.
 const ITEM_URL_DELAY_MS = 150;
+// Screen readers hear the size of the selection after this pause, so quick changes are read once.
+const SELECTION_ANNOUNCE_DELAY_MS = 500;
 
 /**
  * A change moves the focus only from the queue region or `body`, never from the filters, menus or
@@ -67,6 +69,9 @@ export function QueueScreen() {
   const layoutMode = useLayoutMode();
   // A link with `?item=` opens that item.
   const { activeId, selectedIds, ids, dispatch } = useQueueState(items, params.item ?? null);
+  // In list order. Phone has no selection UI (backlog N4): it hides a selection made before a
+  // resize, so the keys do not act on it.
+  const bulkIds = layoutMode === 'phone' ? [] : ids.filter((id) => selectedIds.has(id));
   const listRef = useRef<QueueListHandle>(null);
   const emptyStateRef = useRef<HTMLHeadingElement>(null);
   const { focusRow, focusItem } = useFocusRow(ids, listRef, emptyStateRef);
@@ -86,6 +91,12 @@ export function QueueScreen() {
   const queueVariables = toQueueVariables(params);
   const moderation = useModeration({ queueVariables });
   const selectAllRef = useRef<HTMLButtonElement>(null);
+  const bulkBarRef = useRef<HTMLDivElement>(null);
+  // The changes that the moderator made to the selection since the last action. The toast of an
+  // action says what happened to the selected items, so its change is not announced.
+  const [selectionChanges, setSelectionChanges] = useState(0);
+  // Whether the focus was in the bulk bar before the last of these changes.
+  const wasBulkBarFocusedRef = useRef(false);
   // Whether the `?item=` entry of the open sheet was pushed here: then closing goes back to the
   // entry before it, so Back after a close does not open the sheet again.
   const pushedItemRef = useRef(false);
@@ -151,6 +162,7 @@ export function QueueScreen() {
     const nextId = getNextActiveId(ids, removed, activeId);
     // Before the mutation: its optimistic response takes the items out of `ids` at once.
     dispatch({ type: 'removeItems', removedIds: targetIds, ids });
+    setSelectionChanges(0);
     // The rows are behind the open sheet, which keeps the focus.
     if (!isSheetOpen) pendingFocusRef.current = { id: nextId };
     if (isSheetOpen && params.item !== undefined && removed.has(params.item)) {
@@ -192,10 +204,27 @@ export function QueueScreen() {
     setParams(CLEARED_QUEUE_FILTERS, { history: 'push' });
   }
 
+  /** Changes the selection for the moderator, not after an action. */
+  const changeSelection = useCallback(
+    (action: Extract<QueueUiAction, { type: 'toggleSelect' | 'selectAll' | 'clearSelection' }>) => {
+      wasBulkBarFocusedRef.current = bulkBarRef.current?.contains(document.activeElement) ?? false;
+      dispatch(action);
+      setSelectionChanges((count) => count + 1);
+    },
+    [dispatch],
+  );
+
   function clearSelection() {
-    dispatch({ type: 'clearSelection' });
+    changeSelection({ type: 'clearSelection' });
     // The bulk bar and its Clear button go away: the focus stays in the toolbar row.
     selectAllRef.current?.focus();
+  }
+
+  /** `Esc` clears the selection from the queue region, `body` and the select-all checkbox. */
+  function escapeSelection() {
+    if (bulkIds.length === 0) return;
+    if (!canMoveFocus() && document.activeElement !== selectAllRef.current) return;
+    changeSelection({ type: 'clearSelection' });
   }
 
   function focusActiveRow(event: Event) {
@@ -233,18 +262,30 @@ export function QueueScreen() {
     (id: string) => {
       // Phone has no selection UI (backlog N4): x and Space would select items that nobody sees.
       if (layoutMode === 'phone') return;
-      dispatch({ type: 'toggleSelect', id });
+      changeSelection({ type: 'toggleSelect', id, limit: MAX_BULK_IDS });
     },
-    [dispatch, layoutMode],
+    [changeSelection, layoutMode],
   );
 
   useQueueShortcuts({
     currentId: isSheetOpen ? sheetItemId : activeId,
+    selectedIds: bulkIds,
     move: (delta) => navigate({ type: 'move', delta, ids }),
     toggleSelect,
     approve: (targetIds) => runCommand('approve', targetIds),
     undo,
+    clearSelection: escapeSelection,
   });
+
+  const announceSelection = useEffectEvent(() => announce(formatSelectedCount(selectedIds.size)));
+  useEffect(() => {
+    if (selectionChanges === 0) return;
+    // The bulk bar went away with the focus (Esc, or x on the last selected item): the focus stays
+    // in the toolbar row.
+    if (wasBulkBarFocusedRef.current && bulkBarRef.current === null) selectAllRef.current?.focus();
+    const timer = window.setTimeout(() => announceSelection(), SELECTION_ANNOUNCE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [selectionChanges]);
 
   // After an action or an undo, the focus follows the item when the list has rendered.
   useEffect(() => {
@@ -354,20 +395,15 @@ export function QueueScreen() {
             ids={ids}
             selectedIds={selectedIds}
             disabled={ids.length === 0}
-            onToggle={() => dispatch({ type: 'selectAll', ids, limit: MAX_BULK_IDS })}
+            onToggle={() => changeSelection({ type: 'selectAll', ids, limit: MAX_BULK_IDS })}
           />
         }
         bulkBar={
           selectedIds.size > 0 ? (
             <BulkBar
+              ref={bulkBarRef}
               selectedCount={selectedIds.size}
-              // In list order.
-              onApprove={() =>
-                runCommand(
-                  'approve',
-                  ids.filter((id) => selectedIds.has(id)),
-                )
-              }
+              onApprove={() => runCommand('approve', bulkIds)}
               onClear={clearSelection}
             />
           ) : null
@@ -410,7 +446,12 @@ export function QueueScreen() {
                 ref={previewRef}
                 key={activeId}
                 contentId={activeId}
-                actions={<ActionBar onApprove={() => runCommand('approve', [activeId])} />}
+                actions={
+                  <ActionBar
+                    onApprove={() => runCommand('approve', [activeId])}
+                    hasShortcuts={bulkIds.length === 0}
+                  />
+                }
               />
             ))}
         </div>
@@ -424,7 +465,10 @@ export function QueueScreen() {
         previewRef={sheetPreviewRef}
         actions={
           sheetItemId !== null && (
-            <ActionBar onApprove={() => runCommand('approve', [sheetItemId])} />
+            <ActionBar
+              onApprove={() => runCommand('approve', [sheetItemId])}
+              hasShortcuts={bulkIds.length === 0}
+            />
           )
         }
       />

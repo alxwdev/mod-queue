@@ -24,16 +24,23 @@ const UNAVAILABLE_REASON = 'Available after task 9.2';
 
 type ActionBarProps = {
   onApprove: () => void;
+  /** Whether the shortcut keys act on the items of this bar; `true` by default. */
+  hasShortcuts?: boolean;
   /** `"footer"`: the preview footer, the bottom bar on phone; `"bulk-bar"`: the toolbar row. */
   placement?: 'footer' | 'bulk-bar';
 };
 
 /** Approve, Remove… and Ban… for the item in the preview or for the selected items. */
-export function ActionBar({ onApprove, placement = 'footer' }: ActionBarProps) {
+export function ActionBar({
+  onApprove,
+  hasShortcuts = true,
+  placement = 'footer',
+}: ActionBarProps) {
   const { shortcutsEnabled } = useSettings();
   const size = placement === 'footer' ? 'md' : 'sm';
   const className = actionButtonVariants({ placement });
-  const keys = (id: ShortcutId) => (shortcutsEnabled ? getAriaKeyShortcuts(id) : undefined);
+  const keys = (id: ShortcutId) =>
+    shortcutsEnabled && hasShortcuts ? getAriaKeyShortcuts(id) : undefined;
 
   return (
     <div className="flex items-center gap-2 max-md:gap-1.5">
