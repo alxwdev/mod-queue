@@ -94,6 +94,16 @@ async function findToast(title: string) {
   }, RESPONSE_TIMEOUT);
 }
 
+/**
+ * The Undo button of a toast, when the pointer reaches it: Radix lets the pointer into the toasts in
+ * a React transition, which can end after the toast is on screen.
+ */
+async function findUndo(toast: HTMLElement) {
+  const undo = within(toast).getByRole('button', { name: 'Undo' });
+  await waitFor(() => expect(undo).not.toHaveStyle({ pointerEvents: 'none' }));
+  return undo;
+}
+
 describe('QueueScreen actions', () => {
   afterEach(() => {
     viewport?.restore();
@@ -147,7 +157,7 @@ describe('QueueScreen actions', () => {
     const approved = await findToast('Approved');
     expect(rowIds().slice(0, 2)).toEqual(['content-00001', 'content-00003']);
 
-    await user.click(within(approved).getByRole('button', { name: 'Undo' }));
+    await user.click(await findUndo(approved));
 
     // Before the response: from the snapshot that the approve took.
     const sorted = ['content-00001', 'content-00002', 'content-00003'];
@@ -175,7 +185,7 @@ describe('QueueScreen actions', () => {
     const approved = await findToast('Approved');
     expect(screen.getByText('119 reports')).toBeInTheDocument();
 
-    await user.click(within(approved).getByRole('button', { name: 'Undo' }));
+    await user.click(await findUndo(approved));
 
     expect(await screen.findByText('120 reports')).toBeInTheDocument();
     await findToast('Undone');

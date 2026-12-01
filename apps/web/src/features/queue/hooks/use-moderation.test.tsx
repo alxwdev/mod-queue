@@ -309,7 +309,11 @@ describe('useModeration', () => {
     const toast = toastWith("Couldn't approve 1 item.");
     expect(toast).toHaveTextContent("It's back in the queue.");
 
-    await user.click(within(toast).getByRole('button', { name: 'Retry' }));
+    const retry = within(toast).getByRole('button', { name: 'Retry' });
+    // Radix lets the pointer into the toasts in a React transition, which can end after the first
+    // toast is on screen.
+    await waitFor(() => expect(retry).not.toHaveStyle({ pointerEvents: 'none' }));
+    await user.click(retry);
 
     expect(await screen.findByText('Approved')).toBeInTheDocument();
     expect(result.current.ids).not.toContain('content-00002');
