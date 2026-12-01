@@ -5,6 +5,7 @@ export const REMOVAL_REASON_FIELDS = graphql(`
     id
     title
     messageTemplate
+    archivedAt
   }
 `);
 
@@ -12,6 +13,30 @@ export const REMOVAL_REASON_FIELDS = graphql(`
 export const REMOVAL_REASONS_QUERY = graphql(`
   query RemovalReasons($includeArchived: Boolean = false) {
     removalReasons(includeArchived: $includeArchived) {
+      ...RemovalReasonFields
+    }
+  }
+`);
+
+export const CREATE_REMOVAL_REASON_MUTATION = graphql(`
+  mutation CreateRemovalReason($input: RemovalReasonInput!) {
+    createRemovalReason(input: $input) {
+      ...RemovalReasonFields
+    }
+  }
+`);
+
+export const UPDATE_REMOVAL_REASON_MUTATION = graphql(`
+  mutation UpdateRemovalReason($id: ID!, $input: RemovalReasonInput!) {
+    updateRemovalReason(id: $id, input: $input) {
+      ...RemovalReasonFields
+    }
+  }
+`);
+
+export const ARCHIVE_REMOVAL_REASON_MUTATION = graphql(`
+  mutation ArchiveRemovalReason($id: ID!) {
+    archiveRemovalReason(id: $id) {
       ...RemovalReasonFields
     }
   }

@@ -2,10 +2,14 @@ import { graphql, HttpResponse, type RequestHandler } from 'msw';
 import type {
   ApproveContentMutation,
   ApproveContentMutationVariables,
+  ArchiveRemovalReasonMutation,
+  ArchiveRemovalReasonMutationVariables,
   BanAuthorMutation,
   BanAuthorMutationVariables,
   ContentPreviewQuery,
   ContentPreviewQueryVariables,
+  CreateRemovalReasonMutation,
+  CreateRemovalReasonMutationVariables,
   QueueMetaQuery,
   QueueMetaQueryVariables,
   QueueQuery,
@@ -16,6 +20,8 @@ import type {
   RemoveContentMutationVariables,
   UndoModerationMutation,
   UndoModerationMutationVariables,
+  UpdateRemovalReasonMutation,
+  UpdateRemovalReasonMutationVariables,
 } from '@/gql/graphql';
 import {
   buildContentPreview,
@@ -24,7 +30,11 @@ import {
   buildUndoPayload,
   fixtureItemNumber,
 } from '@/test/fixtures/queue';
-import { REMOVAL_REASONS } from '@/test/fixtures/removal-reasons';
+import {
+  ARCHIVED_REMOVAL_REASON,
+  findRemovalReason,
+  REMOVAL_REASONS,
+} from '@/test/fixtures/removal-reasons';
 
 // Three pages of 50, so that the default queue has a next page and an end.
 const DEFAULT_QUEUE_SIZE = 120;
@@ -72,8 +82,48 @@ export const handlers: RequestHandler[] = [
       },
     }),
   ),
-  api.query<RemovalReasonsQuery, RemovalReasonsQueryVariables>('RemovalReasons', () =>
-    HttpResponse.json({ data: { removalReasons: REMOVAL_REASONS } }),
+  api.query<RemovalReasonsQuery, RemovalReasonsQueryVariables>('RemovalReasons', ({ variables }) =>
+    HttpResponse.json({
+      data: {
+        removalReasons: variables.includeArchived
+          ? [...REMOVAL_REASONS, ARCHIVED_REMOVAL_REASON]
+          : REMOVAL_REASONS,
+      },
+    }),
+  ),
+  // The reason mutations answer with the changed reason; the `RemovalReasons` query does not follow.
+  api.mutation<CreateRemovalReasonMutation, CreateRemovalReasonMutationVariables>(
+    'CreateRemovalReason',
+    ({ variables }) => {
+      const reason = {
+        __typename: 'RemovalReason',
+        id: 'reason-new',
+        ...variables.input,
+        archivedAt: null,
+      };
+      return HttpResponse.json({ data: { createRemovalReason: reason } });
+    },
+  ),
+  api.mutation<UpdateRemovalReasonMutation, UpdateRemovalReasonMutationVariables>(
+    'UpdateRemovalReason',
+    ({ variables }) =>
+      HttpResponse.json({
+        data: {
+          updateRemovalReason: { ...findRemovalReason(String(variables.id)), ...variables.input },
+        },
+      }),
+  ),
+  api.mutation<ArchiveRemovalReasonMutation, ArchiveRemovalReasonMutationVariables>(
+    'ArchiveRemovalReason',
+    ({ variables }) =>
+      HttpResponse.json({
+        data: {
+          archiveRemovalReason: {
+            ...findRemovalReason(String(variables.id)),
+            archivedAt: '2026-11-30T12:00:00.000Z',
+          },
+        },
+      }),
   ),
   // The moderation mutations apply to every fixture item, and undo brings the items of a batch back.
   api.mutation<ApproveContentMutation, ApproveContentMutationVariables>(

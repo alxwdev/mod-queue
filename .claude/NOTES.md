@@ -57,6 +57,8 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `AnnouncerProvider` has two `status` and two `alert` regions, which take the messages in turns, so `getByRole('status')` finds several: find the message by its text. The announcement of a toast is inside the `toast-announcements` element (`aria-live="polite"`, no role). (from 9.2)
 - Radix Toast lets the pointer into the toasts in a React transition, which can end after the toast is on screen: a `user.click` on a button of a new toast can fail with "pointer-events: none" on a slow computer. Wait for the button first (`findUndo` in `queue-screen.actions.test.tsx`). Proved without load: a throwaway `jest.mock('react', …)` that starts `startTransition` 300 ms late made the two Undo tests of that file and the Retry test of `use-moderation.test.tsx` fail, and they pass with the wait. A later toast, while another one is open, needs no wait. (from 9.2)
 - Chrome 158 does not use the `scroll-margin` of an element when it gets the focus; it uses the `scroll-padding` of the scroll container. (from 9.2)
+- In a browser, axe reports false `color-contrast` violations during the 200 ms fade-in of a dialog (its opacity was 0.72). Before the check, wait until `getComputedStyle(dialog).opacity` is `'1'`. (from 9.3)
+- `PageHeader` has a slot `actions` for the buttons of the page, next to the title. (from 9.3)
 
 ## 2.4
 
@@ -264,6 +266,8 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - The second NVDA test also needs the moderation dialog, which no NVDA check has covered: the title and the first reason on open, `Esc` and the focus return (from a row, the preview and the item sheet), the errors on submit, the counter and the preview (they must stay silent while typing), and the toasts "Removed" and "Banned …". (from 9.2)
 - Browser check of 9.2 (production build, 1280, 1024, 768, 375 and 320 px): no horizontal scroll in the page or the dialog, and the footer stays in view with a focused field; only with Chromium device sizes, without a virtual keyboard. Tab order in ban mode: reasons, duration, checkbox, switch, message, submit, Close. From md the message and the preview are side by side. (from 9.2)
 - Check in the browser at 1280 and 1024 px whether an open toast covers the submit button of a short moderation dialog: press `a`, then `r`, and turn "Send a message" off within the 5 s of the toast. Computed from the positions, not seen. If it does, ask the owner: the idea is to show the dialog above the toasts (`z` undoes also without the toast, but an error toast is then behind the scrim); the place of the toasts is the owner's choice of 7.2. (from 9.2)
+- Reason form: the tab order is title, message template, submit, Close. The reasons tests are in `reasons-screen.test.tsx` (44): they cover both dialogs too. (from 9.3)
+- Browser check of 9.3 (production build, E2E database, 1280, 1024, 768, 375 and 320 px): no horizontal scroll in the screen, the form and the archive dialog, also with a title of 60 characters without a space; the footer of the form stays in view with a focused field. Only Chromium device sizes, without a virtual keyboard. At 320 px "New reason" goes below the title (seen with a visible scroll bar). (from 9.3)
 
 ## 10.1
 
@@ -287,6 +291,14 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - In Playwright, the queue `listbox` counts as hidden: its rows are absolutely positioned, so it has no height. Wait for `getByRole('option')`, not for the listbox. The filter menus are buttons named Reason, Type, Community, Age and "Sort: Oldest first" (the current sort); their items are `menuitemcheckbox` and `menuitemradio`. The chips are buttons "Remove filter: Spam" in the list "Active filters", next to Clear all. Below `md`, the button Filters opens the dialog "Filters" with Apply. (from 6.1)
 
+## 11.1
+
+- `phone.spec.ts` checks that every interactive element is ≥ 24×24 px: the `Switch` of the UI kit is 36×20 px ("Show archived" on `/reasons`, the remove and ban dialog, the settings). axe `target-size` passes on `/reasons`. Decide with the owner: a larger hit area in `switch.tsx`, or an exception in the check (the label toggles the switch too). (from 9.3)
+
+## 11.2
+
+- `reasons.spec.ts`: the list is `getByRole('list', { name: 'Removal reasons' })`, its buttons are "Edit <title>" and "Archive <title>" (`exact: true`: a title can be a part of another one). "New reason" opens the dialog "New reason" (Title, Message template, "Create reason"), Edit the dialog "Edit reason" ("Save"), Archive the alertdialog "Archive “<title>”?" (Cancel, Archive). Go to the queue with the link of the navigation, not with `goto`, or the check does not prove "without a reload". The spec leaves its reason in the E2E database (archived): reset the database first. (from 9.3)
+
 ## 11.3
 
 - `next.config.ts` exports `withSentryConfig(nextConfig, …)`: wrap the bundle analyzer inside it, `withSentryConfig(withBundleAnalyzer(nextConfig), …)`. The browser SDK (`src/instrumentation-client.ts`) has `browserTracingIntegration` and no Replay, and it is part of the first-load JS of every page. (from 5.1)
@@ -302,6 +314,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `docs/accessibility.md` has the NVDA checklist of the queue from 8.4, with its results. Run it again for the queue, and add the other screens; a line that says "not run" has no result yet. (from 8.4)
 - How the 8.4 NVDA check was done: keys through the Windows input queue (SendInput with VK codes, a check of the foreground window before each key; keys sent over CDP do not reach NVDA), speech from the "Speaking" lines of `%TEMP%\nvda.log` (log level Input/output), the DOM state read through the DevTools port of a separate Chrome (`--user-data-dir`). `z` and the single keys do nothing in browse mode: use `NVDA+Space` there. (from 8.4)
 - The second NVDA + Chrome test of the queue is requested in 9.4. If its result or a fix of the notes of 9.2 and 9.4 is still open, do it here: this is the last task for it. (from 8.4)
+- The reasons screen has had no NVDA check. Check the focus after an archive (heading of the next card), the toasts "Reason created", "Reason saved" and "Reason archived", the alert "Couldn't save the reason." in the footer of the form, and the description of the message template, which has the four placeholders (is it too long?). (from 9.3)
 
 ## 12.2
 
