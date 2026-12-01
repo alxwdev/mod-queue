@@ -10,6 +10,8 @@ import type {
   QueueMetaQueryVariables,
   QueueQuery,
   QueueQueryVariables,
+  RemovalReasonsQuery,
+  RemovalReasonsQueryVariables,
   RemoveContentMutation,
   RemoveContentMutationVariables,
   UndoModerationMutation,
@@ -22,6 +24,7 @@ import {
   buildUndoPayload,
   fixtureItemNumber,
 } from '@/test/fixtures/queue';
+import { REMOVAL_REASONS } from '@/test/fixtures/removal-reasons';
 
 // Three pages of 50, so that the default queue has a next page and an end.
 const DEFAULT_QUEUE_SIZE = 120;
@@ -68,6 +71,9 @@ export const handlers: RequestHandler[] = [
         })),
       },
     }),
+  ),
+  api.query<RemovalReasonsQuery, RemovalReasonsQueryVariables>('RemovalReasons', () =>
+    HttpResponse.json({ data: { removalReasons: REMOVAL_REASONS } }),
   ),
   // The moderation mutations apply to every fixture item, and undo brings the items of a batch back.
   api.mutation<ApproveContentMutation, ApproveContentMutationVariables>(

@@ -7,23 +7,26 @@ import { ActionBar } from './action-bar';
 const SETTINGS_KEY = 'modqueue:settings';
 
 function renderActionBar() {
-  const onApprove = jest.fn();
+  const handlers = { onApprove: jest.fn(), onRemove: jest.fn(), onBan: jest.fn() };
   const user = userEvent.setup();
-  const view = renderWithProviders(<ActionBar onApprove={onApprove} />);
-  return { onApprove, user, container: view.container };
+  const view = renderWithProviders(<ActionBar {...handlers} />);
+  return { ...handlers, user, container: view.container };
 }
 
 describe('ActionBar', () => {
   afterEach(() => window.localStorage.clear());
 
-  it('has the three actions, and Approve approves', async () => {
-    const { onApprove, user } = renderActionBar();
+  it('has the three actions', async () => {
+    const { onApprove, onRemove, onBan, user } = renderActionBar();
 
     await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect([onApprove, onRemove, onBan].map((mock) => mock.mock.calls.length)).toEqual([1, 0, 0]);
 
-    expect(onApprove).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Remove…' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ban…' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove…' }));
+    expect([onApprove, onRemove, onBan].map((mock) => mock.mock.calls.length)).toEqual([1, 1, 0]);
+
+    await user.click(screen.getByRole('button', { name: 'Ban…' }));
+    expect([onApprove, onRemove, onBan].map((mock) => mock.mock.calls.length)).toEqual([1, 1, 1]);
   });
 
   it('names the single-key shortcuts of the actions while shortcuts are on', () => {
@@ -47,25 +50,6 @@ describe('ActionBar', () => {
     for (const name of ['Approve', 'Remove…', 'Ban…']) {
       expect(screen.getByRole('button', { name })).not.toHaveAttribute('aria-keyshortcuts');
     }
-  });
-
-  it('keeps Remove… and Ban… unavailable until task 9.2, with the reason on keyboard focus', async () => {
-    const { user } = renderActionBar();
-    const remove = screen.getByRole('button', { name: 'Remove…' });
-    const ban = screen.getByRole('button', { name: 'Ban…' });
-
-    expect(screen.getByRole('button', { name: 'Approve' })).not.toHaveAttribute('aria-disabled');
-    expect(remove).toHaveAttribute('aria-disabled', 'true');
-    expect(ban).toHaveAttribute('aria-disabled', 'true');
-
-    // aria-disabled, not disabled: the buttons stay focusable, so the keyboard reaches the reason.
-    await user.tab();
-    await user.tab();
-    expect(remove).toHaveFocus();
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Available after task 9.2');
-
-    await user.tab();
-    expect(ban).toHaveFocus();
   });
 
   it('has no axe violations', async () => {

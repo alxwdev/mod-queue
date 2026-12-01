@@ -37,7 +37,10 @@ type DialogProps = Pick<
   ComponentProps<typeof DialogPrimitive.Root>,
   'open' | 'defaultOpen' | 'onOpenChange'
 > &
-  Pick<ComponentProps<typeof DialogPrimitive.Content>, 'onCloseAutoFocus' | 'children'> &
+  Pick<
+    ComponentProps<typeof DialogPrimitive.Content>,
+    'onKeyDown' | 'onCloseAutoFocus' | 'children'
+  > &
   VariantProps<typeof dialogContentVariants> & {
     /** The visible heading; it is also the accessible name of the dialog. */
     title: ReactNode;
@@ -59,6 +62,7 @@ export function Dialog({
   size,
   trigger,
   footer,
+  onKeyDown,
   onCloseAutoFocus,
   children,
 }: DialogProps) {
@@ -68,6 +72,7 @@ export function Dialog({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className={overlayClassName} />
         <DialogPrimitive.Content
+          onKeyDown={onKeyDown}
           onCloseAutoFocus={onCloseAutoFocus}
           className={dialogContentVariants({ size })}
         >

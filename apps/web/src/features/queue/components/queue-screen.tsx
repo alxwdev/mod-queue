@@ -1,7 +1,8 @@
 'use client';
 
 import { useApolloClient } from '@apollo/client/react';
-import { MAX_BULK_IDS } from '@modqueue/shared';
+import { MAX_BULK_IDS, type ModerationFormValues } from '@modqueue/shared';
+import dynamic from 'next/dynamic';
 import {
   type KeyboardEvent,
   useCallback,
@@ -14,6 +15,7 @@ import { useAnnounce } from '@/components/feedback/announcer';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { Button } from '@/components/ui/button';
+import type { ModerationMode } from '@/features/moderation-form/form-defaults';
 import { CONTENT_PREVIEW_QUERY } from '@/features/queue/graphql/queue.graphql';
 import { useFocusRow } from '@/features/queue/hooks/use-focus-row';
 import { useModeration } from '@/features/queue/hooks/use-moderation';
@@ -21,6 +23,7 @@ import { useQueue } from '@/features/queue/hooks/use-queue';
 import { useQueueSearchParams } from '@/features/queue/hooks/use-queue-search-params';
 import { useQueueShortcuts } from '@/features/queue/hooks/use-queue-shortcuts';
 import { useQueueState } from '@/features/queue/hooks/use-queue-state';
+import { readQueueItems } from '@/features/queue/lib/queue-cache';
 import {
   getNextActiveId,
   queueReducer,
@@ -31,6 +34,8 @@ import {
   hasQueueFilters,
   toQueueVariables,
 } from '@/features/queue/lib/queue-search-params';
+import { REMOVAL_REASONS_QUERY } from '@/features/removal-reasons/removal-reasons.graphql';
+import type { QueueItemFieldsFragment } from '@/gql/graphql';
 import { formatCount } from '@/lib/format/number';
 import { useLayoutMode } from '@/lib/hooks/use-layout-mode';
 import { ActionBar } from './action-bar';
@@ -41,10 +46,31 @@ import { QueueList, type QueueListHandle } from './queue-list';
 import { QueueListSkeleton } from './queue-skeleton';
 import { QueueToolbar, type QueueToolbarHandle } from './queue-toolbar';
 
+// One function for the dialog and for its preload: Turbopack makes other chunks for an `import()`
+// inside `dynamic()`, so a preload with its own `import()` would load the code twice.
+async function loadModerationDialog() {
+  const { ModerationDialog } = await import('@/features/moderation-form/moderation-dialog');
+  return ModerationDialog;
+}
+
+const ModerationDialog = dynamic(loadModerationDialog, { ssr: false });
+
 // On desktop the URL follows the active item after this pause, so holding j writes it once.
 const ITEM_URL_DELAY_MS = 150;
 // Screen readers hear the size of the selection after this pause, so quick changes are read once.
 const SELECTION_ANNOUNCE_DELAY_MS = 500;
+const IDLE_FALLBACK_MS = 200;
+
+/** Runs `callback` when the browser is idle; returns a function that cancels the wait. */
+function whenIdle(callback: () => void) {
+  if ('requestIdleCallback' in window) {
+    const handle = window.requestIdleCallback(callback);
+    return () => window.cancelIdleCallback(handle);
+  }
+  // Older versions of Safari do not have it.
+  const timer = setTimeout(callback, IDLE_FALLBACK_MS);
+  return () => clearTimeout(timer);
+}
 
 /**
  * A change moves the focus only from the queue region or `body`, never from the filters, menus or
@@ -97,6 +123,15 @@ export function QueueScreen() {
   const [selectionChanges, setSelectionChanges] = useState(0);
   // Whether the focus was in the bulk bar before the last of these changes.
   const wasBulkBarFocusedRef = useRef(false);
+  // The moderation dialog and what it acts on. It stays mounted while it is closed, so that it can
+  // fade out; `null` until the browser is idle for the first time.
+  const [dialog, setDialog] = useState<{
+    open: boolean;
+    mode: ModerationMode;
+    targets: QueueItemFieldsFragment[];
+  } | null>(null);
+  // The element that had the focus when the dialog opened; null after a submit.
+  const dialogOpenerRef = useRef<HTMLElement | null>(null);
   // Whether the `?item=` entry of the open sheet was pushed here: then closing goes back to the
   // entry before it, so Back after a close does not open the sheet again.
   const pushedItemRef = useRef(false);
@@ -156,8 +191,11 @@ export function QueueScreen() {
     }
   }
 
-  /** Approves `targetIds`: the next item becomes active before the items leave the list. */
-  function runCommand(kind: 'approve', targetIds: readonly string[]) {
+  /**
+   * Runs an action on `targetIds` with `send`: the next item becomes active before the items leave
+   * the list.
+   */
+  function runCommand(targetIds: readonly string[], send: () => void) {
     const removed = new Set(targetIds);
     const nextId = getNextActiveId(ids, removed, activeId);
     // Before the mutation: its optimistic response takes the items out of `ids` at once.
@@ -174,8 +212,49 @@ export function QueueScreen() {
         setParams({ item: nextId }, { history: 'replace' });
       }
     }
-    // The promise never rejects; the hook shows the toasts.
-    void moderation[kind](targetIds);
+    send();
+  }
+
+  // The promises of `moderation` never reject; the hook shows the toasts.
+  function approve(targetIds: readonly string[]) {
+    runCommand(targetIds, () => void moderation.approve(targetIds));
+  }
+
+  function openDialog(mode: ModerationMode, targetIds: readonly string[]) {
+    // From the cache: the item of a link may not be in the list. Until its details have loaded,
+    // there is nothing to show in the dialog.
+    const targets = readQueueItems(client.cache, targetIds);
+    if (targets.length < targetIds.length) return;
+    dialogOpenerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setDialog({ open: true, mode, targets });
+  }
+
+  function submitDialog(values: ModerationFormValues) {
+    if (dialog === null) return;
+    // The focus goes on to the next item, not back.
+    dialogOpenerRef.current = null;
+    const targetIds = dialog.targets.map((item) => item.id);
+    runCommand(targetIds, () => {
+      if (values.action === 'remove') void moderation.remove(targetIds, values);
+      else void moderation.ban(targetIds, values);
+    });
+  }
+
+  /** Moves the focus when the moderation dialog has closed, after a submit or a cancel. */
+  function focusAfterDialog(event: Event) {
+    event.preventDefault();
+    const opener = dialogOpenerRef.current;
+    if (isSheetOpen) {
+      // The row is behind the sheet.
+      if (opener) opener.focus();
+      else sheetPreviewRef.current?.focus();
+    } else if (activeId !== null && !ids.includes(activeId)) {
+      // The item of a link, which has no row.
+      opener?.focus();
+    } else {
+      focusItem(activeId);
+    }
   }
 
   /** `z`: undoes the last action; its first restored item becomes active and gets the focus. */
@@ -258,6 +337,22 @@ export function QueueScreen() {
       .catch(() => undefined);
   }, [client, nextId]);
 
+  // So that `r` and `b` open the dialog at once. The code alone is not enough: a dialog that mounts
+  // with the key waits about 300 ms, because React delays what a Suspense boundary shows.
+  useEffect(() => {
+    if (isLoading) return;
+    return whenIdle(() => {
+      // Fire and forget: the dialog loads what is missing when it opens. Without the code it must
+      // not mount, because the failed load would replace the queue with the error page.
+      loadModerationDialog()
+        .then(() => setDialog((current) => current ?? { open: false, mode: 'remove', targets: [] }))
+        .catch(() => undefined);
+      client
+        .query({ query: REMOVAL_REASONS_QUERY, fetchPolicy: 'cache-first' })
+        .catch(() => undefined);
+    });
+  }, [client, isLoading]);
+
   const toggleSelect = useCallback(
     (id: string) => {
       // Phone has no selection UI (backlog N4): x and Space would select items that nobody sees.
@@ -272,7 +367,9 @@ export function QueueScreen() {
     selectedIds: bulkIds,
     move: (delta) => navigate({ type: 'move', delta, ids }),
     toggleSelect,
-    approve: (targetIds) => runCommand('approve', targetIds),
+    approve,
+    remove: (targetIds) => openDialog('remove', targetIds),
+    ban: (targetIds) => openDialog('ban', targetIds),
     undo,
     clearSelection: escapeSelection,
   });
@@ -403,7 +500,9 @@ export function QueueScreen() {
             <BulkBar
               ref={bulkBarRef}
               selectedCount={selectedIds.size}
-              onApprove={() => runCommand('approve', bulkIds)}
+              onApprove={() => approve(bulkIds)}
+              onRemove={() => openDialog('remove', bulkIds)}
+              onBan={() => openDialog('ban', bulkIds)}
               onClear={clearSelection}
             />
           ) : null
@@ -448,7 +547,9 @@ export function QueueScreen() {
                 contentId={activeId}
                 actions={
                   <ActionBar
-                    onApprove={() => runCommand('approve', [activeId])}
+                    onApprove={() => approve([activeId])}
+                    onRemove={() => openDialog('remove', [activeId])}
+                    onBan={() => openDialog('ban', [activeId])}
                     hasShortcuts={bulkIds.length === 0}
                   />
                 }
@@ -466,12 +567,22 @@ export function QueueScreen() {
         actions={
           sheetItemId !== null && (
             <ActionBar
-              onApprove={() => runCommand('approve', [sheetItemId])}
+              onApprove={() => approve([sheetItemId])}
+              onRemove={() => openDialog('remove', [sheetItemId])}
+              onBan={() => openDialog('ban', [sheetItemId])}
               hasShortcuts={bulkIds.length === 0}
             />
           )
         }
       />
+      {dialog && (
+        <ModerationDialog
+          {...dialog}
+          onOpenChange={(open) => setDialog({ ...dialog, open })}
+          onSubmitted={submitDialog}
+          onCloseAutoFocus={focusAfterDialog}
+        />
+      )}
     </div>
   );
 }

@@ -1,7 +1,9 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
+import { CircleHelp } from 'lucide-react';
 import { delay, graphql } from 'msw';
+import { IconButton } from '@/components/ui/icon-button';
 import { server } from '@/test/msw/server';
 import { renderWithProviders } from '@/test/render';
 import { mockViewport } from '@/test/viewport';
@@ -193,12 +195,22 @@ describe('QueueScreen keyboard', () => {
     expect(screen.getByText('Loading the report')).toBeInTheDocument();
   });
 
-  it('Esc that closes a tooltip in the preview keeps the focus there', async () => {
-    const { user } = await renderScreen();
+  it('Esc that closes a tooltip keeps the focus in the preview', async () => {
+    const user = userEvent.setup();
+    // A header button: the pointer opens its tooltip while the focus is in the preview.
+    renderWithProviders(
+      <>
+        <IconButton label="Help">
+          <CircleHelp />
+        </IconButton>
+        <QueueScreen />
+      </>,
+      { route: '/queue' },
+    );
     await findPreview('Post 1');
-    // Remove… is off until task 9.2; its tooltip opens on focus.
     const remove = screen.getByRole('button', { name: 'Remove…' });
     act(() => remove.focus());
+    await user.hover(screen.getByRole('button', { name: 'Help' }));
     await screen.findByRole('tooltip');
 
     await user.keyboard('{Escape}');

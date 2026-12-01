@@ -3,7 +3,8 @@ import { BAN_DURATION_DAYS, MAX_BULK_IDS } from '../constants';
 import { findUnknownPlaceholders } from '../template';
 
 const MIN_MESSAGE_LENGTH = 10;
-const MAX_MESSAGE_LENGTH = 1000;
+/** The longest message to a user, after trimming. */
+export const MAX_MESSAGE_LENGTH = 1000;
 
 /** The items of one moderation command: 1 to `MAX_BULK_IDS` unique UUIDs. */
 export const contentIdsSchema = z

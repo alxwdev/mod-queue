@@ -37,6 +37,11 @@ window.ResizeObserver = class ResizeObserver {
   disconnect() {}
 };
 
+// Never idle: what waits for an idle browser must not start in the middle of a test. A test of such
+// work calls the callback itself.
+window.requestIdleCallback = () => 0;
+window.cancelIdleCallback = () => {};
+
 window.scrollTo = () => {};
 Element.prototype.scrollTo = () => {};
 Element.prototype.scrollIntoView = () => {};
