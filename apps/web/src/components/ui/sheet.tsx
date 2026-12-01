@@ -3,7 +3,8 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import { type ComponentProps, type ReactElement, type ReactNode, useRef } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import { cn } from '@/lib/cn';
 import { dialogLayout, overlayClassName } from './dialog';
 import { IconButton } from './icon-button';
 
@@ -39,8 +40,6 @@ type SheetProps = Pick<
     trigger?: ReactElement;
     /** Content at the bottom, such as the phone action bar; it stays in view while the body scrolls. */
     footer?: ReactNode;
-    /** On open, the focus goes to the title instead of the first control of the body. */
-    focusTitleOnOpen?: boolean;
     /** The body is a frame without padding and scrolling: its content fills it and scrolls itself. */
     fillBody?: boolean;
     /** `"queue"` lets the queue shortcuts work inside the sheet (`useHotkeys`). */
@@ -57,40 +56,25 @@ export function Sheet({
   side,
   trigger,
   footer,
-  focusTitleOnOpen,
   fillBody,
   'data-hotkeys-scope': hotkeysScope,
   onOpenAutoFocus,
   onCloseAutoFocus,
   children,
 }: SheetProps) {
-  const titleRef = useRef<HTMLHeadingElement>(null);
-
-  function focusTitle(event: Event) {
-    event.preventDefault();
-    titleRef.current?.focus();
-  }
-
   return (
     <DialogPrimitive.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       {trigger && <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>}
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className={overlayClassName} />
+        <DialogPrimitive.Overlay className={cn(overlayClassName, 'z-overlay')} />
         <DialogPrimitive.Content
           data-hotkeys-scope={hotkeysScope}
-          onOpenAutoFocus={focusTitleOnOpen ? focusTitle : onOpenAutoFocus}
+          onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
           className={sheetVariants({ side })}
         >
           <div className={dialogLayout.header}>
-            <DialogPrimitive.Title
-              ref={titleRef}
-              // Focusable by script only, for focusTitleOnOpen.
-              tabIndex={focusTitleOnOpen ? -1 : undefined}
-              className={dialogLayout.title}
-            >
-              {title}
-            </DialogPrimitive.Title>
+            <DialogPrimitive.Title className={dialogLayout.title}>{title}</DialogPrimitive.Title>
             {description && (
               <DialogPrimitive.Description className={dialogLayout.description}>
                 {description}

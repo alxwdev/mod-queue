@@ -58,6 +58,8 @@ export function formatSelectedCount(count: number) {
 type BulkBarProps = {
   selectedCount: number;
   onApprove: () => void;
+  onRemove: () => void;
+  onBan: () => void;
   onClear: () => void;
   ref?: Ref<HTMLDivElement>;
 };
@@ -66,7 +68,7 @@ type BulkBarProps = {
  * The actions for the selected items. It takes the place of the count and the filters in the
  * first toolbar row, so the list does not move. Phone has no bulk selection (backlog N4).
  */
-export function BulkBar({ selectedCount, onApprove, onClear, ref }: BulkBarProps) {
+export function BulkBar({ selectedCount, onApprove, onRemove, onBan, onClear, ref }: BulkBarProps) {
   return (
     <div
       ref={ref}
@@ -77,7 +79,7 @@ export function BulkBar({ selectedCount, onApprove, onClear, ref }: BulkBarProps
       className="hidden min-w-0 flex-1 items-center gap-2 md:flex"
     >
       <p className="text-sm font-medium tabular-nums">{formatSelectedCount(selectedCount)}</p>
-      <ActionBar placement="bulk-bar" onApprove={onApprove} />
+      <ActionBar placement="bulk-bar" onApprove={onApprove} onRemove={onRemove} onBan={onBan} />
       <Button variant="ghost" size="sm" className="ml-auto" onClick={onClear}>
         Clear
       </Button>

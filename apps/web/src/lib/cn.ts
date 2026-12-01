@@ -7,7 +7,7 @@ const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
       duration: [{ duration: ['fast', 'base'] }],
-      z: [{ z: ['sticky', 'overlay', 'dropdown', 'toast'] }],
+      z: [{ z: ['sticky', 'overlay', 'toast', 'dialog', 'dropdown'] }],
     },
   },
 });

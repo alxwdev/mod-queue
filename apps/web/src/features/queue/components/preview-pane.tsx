@@ -118,14 +118,19 @@ function ContentDetails({
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-x-1 gap-y-2 text-xs text-fg-muted">
-          <TypeIcon className="size-4 shrink-0" />
-          <span>{CONTENT_TYPE_LABELS[type]}</span>
-          <span aria-hidden="true">·</span>
-          <span>{content.community.name}</span>
-          <span aria-hidden="true">·</span>
-          <span>{author.username}</span>
-          <span aria-hidden="true">·</span>
-          <time dateTime={content.createdAt}>Posted {formatTimeAgo(content.createdAt, now)}</time>
+          {/*
+           * Inline text: a flex box drops the spaces between its items, and screen readers then join
+           * the words. pre-wrap keeps the space before the badge.
+           */}
+          <span className="min-w-0 break-words whitespace-pre-wrap">
+            <TypeIcon className="mr-1 inline size-4 align-text-bottom" />
+            <span>{CONTENT_TYPE_LABELS[type]}</span> <span aria-hidden="true">·</span>{' '}
+            <span>{content.community.name}</span> <span aria-hidden="true">·</span>{' '}
+            <span>{author.username}</span> <span aria-hidden="true">·</span>{' '}
+            <time dateTime={content.createdAt}>
+              Posted {formatTimeAgo(content.createdAt, now)}
+            </time>{' '}
+          </span>
           <Badge variant={STATUS_VARIANTS[status]} className="ml-auto">
             {statusText}
           </Badge>

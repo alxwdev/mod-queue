@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { graphql, http, HttpResponse } from 'msw';
@@ -58,9 +58,8 @@ describe('ModeratorSwitcher', () => {
     expect(writeCookie).toHaveBeenCalledWith(
       'mq_moderator=mod_birch; Path=/; Max-Age=31536000; SameSite=Lax',
     );
-    await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('Now acting as mod_birch'),
-    );
+    const announcement = await screen.findByText('Now acting as mod_birch');
+    expect(announcement).toHaveAttribute('role', 'status');
     expect(await screen.findByRole('button', { name: 'Acting as mod_birch' })).toBeInTheDocument();
     expect(requestCount()).toBe(2);
   });

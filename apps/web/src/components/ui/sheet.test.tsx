@@ -75,12 +75,6 @@ describe('Sheet', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('focuses its title on open with focusTitleOnOpen', () => {
-    renderSheet({ defaultOpen: true, focusTitleOnOpen: true });
-
-    expect(screen.getByRole('heading', { name: 'Report 1 of 3' })).toHaveFocus();
-  });
-
   it('lets onCloseAutoFocus choose the focus after it closes', async () => {
     const user = userEvent.setup();
     renderSheet({

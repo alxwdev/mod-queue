@@ -167,47 +167,47 @@ export const REMOVAL_REASONS: readonly {
   {
     title: 'Spam',
     messageTemplate:
-      'Hi {{username}}, we removed your content from {{community}}. Reason: {{reason}}. Please do not post ads or repeat the same link.',
+      'Hi {{username}}, please do not post ads or repeat the same link. We removed your content from {{community}}. Reason: {{reason}}.',
     reportReason: 'SPAM',
   },
   {
     title: 'Off-topic',
     messageTemplate:
-      'Hi {{username}}, we removed your content from {{community}}. Reason: {{reason}}. Please post it in a community that fits the subject.',
+      'Hi {{username}}, please post this in a community that fits the subject. We removed your content from {{community}}. Reason: {{reason}}.',
     reportReason: 'OFF_TOPIC',
   },
   {
     title: 'Self-promotion',
     messageTemplate:
-      'Hi {{username}}, we removed your content from {{community}}. Reason: {{reason}}. Links to your own work are welcome only in the weekly thread.',
+      'Hi {{username}}, links to your own work are welcome only in the weekly thread. We removed your content from {{community}}. Reason: {{reason}}.',
     reportReason: 'SELF_PROMOTION',
   },
   {
     title: 'Low effort',
     messageTemplate:
-      'Hi {{username}}, we removed your content from {{community}}. Reason: {{reason}}. Please add details so that others can answer.',
+      'Hi {{username}}, please add details so that others can answer. We removed your content from {{community}}. Reason: {{reason}}.',
     reportReason: 'LOW_EFFORT',
   },
   {
     title: 'Misleading title',
     messageTemplate:
-      'Hi {{username}}, we removed your content from {{community}}. Reason: {{reason}}. Please use a title that matches the content and add a source for claims.',
+      'Hi {{username}}, please use a title that matches the content and add a source for claims. We removed your content from {{community}}. Reason: {{reason}}.',
     reportReason: 'MISLEADING',
   },
   {
     title: 'Breaks community rules',
     messageTemplate:
-      'Hi {{username}}, we removed your content from {{community}}. Reason: {{reason}}. Please read the community rules before you post again.',
+      'Hi {{username}}, please read the community rules before you post again. We removed your content from {{community}}. Reason: {{reason}}.',
     reportReason: 'RULE_BREAK',
   },
   {
     title: 'Duplicate post',
     messageTemplate:
-      'Hi {{username}}, we removed your content from {{community}}. Reason: {{reason}}. Please add to the existing thread instead.',
+      'Hi {{username}}, please add to the existing thread instead of starting a new one. We removed your content from {{community}}. Reason: {{reason}}.',
   },
   {
     title: 'Personal information',
     messageTemplate:
-      'Hi {{username}}, we removed your content from {{community}}. Reason: {{reason}}. Please do not share contact details or other personal information.',
+      'Hi {{username}}, please do not share contact details or other personal information. We removed your content from {{community}}. Reason: {{reason}}.',
   },
 ];

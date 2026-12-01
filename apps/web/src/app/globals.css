@@ -156,11 +156,16 @@
   --shadow-md: 0 4px 12px rgb(16 24 40 / 0.1);
   --shadow-lg: 0 12px 32px rgb(16 24 40 / 0.16);
 
-  /* Radix portals menus and tooltips to <body>: a menu opened in a dialog must cover the scrim. */
+  /*
+   * Dialogs cover the toasts, so that no toast hides their buttons. Sheets do not: the toast of an
+   * action in the item sheet stays in view. Radix portals menus and tooltips to <body>: a menu
+   * opened in a dialog must cover the scrim.
+   */
   --z-index-sticky: 10;
   --z-index-overlay: 20;
-  --z-index-dropdown: 30;
-  --z-index-toast: 40;
+  --z-index-toast: 30;
+  --z-index-dialog: 40;
+  --z-index-dropdown: 50;
 }
 
 /*

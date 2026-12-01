@@ -104,6 +104,13 @@ function textsOf(list: HTMLElement) {
     .map((item) => item.textContent);
 }
 
+/** The text of an element without its `aria-hidden` parts. */
+function spokenText(element: HTMLElement) {
+  const copy = element.cloneNode(true) as HTMLElement;
+  for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+  return copy.textContent.replace(/\s+/g, ' ');
+}
+
 describe('PreviewPane', () => {
   it('renders the header, the content, the report summary and the author history', async () => {
     servePreview(richPreview);
@@ -142,6 +149,27 @@ describe('PreviewPane', () => {
     expect(history).toHaveLength(2);
     expect(history[0]).toMatch(/^Banned for 7 days · Spam · by mod_birch · \d+ d ago$/);
     expect(history[1]).toMatch(/^Removed · Off-topic · by mod_cedar · \d+ d ago$/);
+  });
+
+  it('keeps the words of a line apart without the separators', async () => {
+    servePreview(richPreview);
+    renderWithProviders(<PreviewPane contentId="content-00001" />);
+    await screen.findByRole('heading', { level: 2, name: 'Post 1' });
+
+    expect(spokenText(screen.getByRole('region', { name: 'Preview' }))).toMatch(
+      /^Post Budget Travel user_1 Posted \d+ d ago Pending/,
+    );
+    const [latestReport] = within(
+      screen.getByRole('list', { name: 'Latest reports' }),
+    ).getAllByRole('listitem');
+    expect(spokenText(latestReport!)).toMatch(/^Off-topic \d+ d ago/);
+    expect(spokenText(screen.getByRole('region', { name: 'Author' }))).toMatch(
+      /user_1 joined .+ ago 2 removals 1 ban/,
+    );
+    const [lastAction] = within(
+      screen.getByRole('list', { name: 'Removals and bans' }),
+    ).getAllByRole('listitem');
+    expect(spokenText(lastAction!)).toMatch(/^Banned for 7 days Spam by mod_birch \d+ d ago$/);
   });
 
   it('shows the post that a comment replies to', async () => {

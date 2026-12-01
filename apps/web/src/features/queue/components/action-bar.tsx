@@ -1,29 +1,26 @@
 import { cva } from 'class-variance-authority';
 import { Ban, Check, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Tooltip } from '@/components/ui/tooltip';
 import { useSettings } from '@/features/settings/use-settings';
 import { getAriaKeyShortcuts, type ShortcutId } from '@/features/shortcuts/registry';
 
-const actionButtonVariants = cva(
-  // aria-disabled keeps a button focusable, so the keyboard reaches the reason in its tooltip.
-  'aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
-  {
-    variants: {
-      placement: {
-        // On phone the preview footer is the bottom bar of the full-screen sheet: 44 px buttons
-        // that share its width. The small padding and gap fit the three into 320 px.
-        footer: 'max-md:h-11 max-md:flex-auto max-md:px-1',
-        'bulk-bar': '',
-      },
+const actionButtonVariants = cva('', {
+  variants: {
+    placement: {
+      // On phone the preview footer is the bottom bar of the full-screen sheet: 44 px buttons
+      // that share its width. The small padding and gap fit the three into 320 px.
+      footer: 'max-md:h-11 max-md:flex-auto max-md:px-1',
+      'bulk-bar': '',
     },
   },
-);
-
-const UNAVAILABLE_REASON = 'Available after task 9.2';
+});
 
 type ActionBarProps = {
   onApprove: () => void;
+  /** Opens the remove dialog. */
+  onRemove: () => void;
+  /** Opens the ban dialog. */
+  onBan: () => void;
   /** Whether the shortcut keys act on the items of this bar; `true` by default. */
   hasShortcuts?: boolean;
   /** `"footer"`: the preview footer, the bottom bar on phone; `"bulk-bar"`: the toolbar row. */
@@ -33,6 +30,8 @@ type ActionBarProps = {
 /** Approve, Remove… and Ban… for the item in the preview or for the selected items. */
 export function ActionBar({
   onApprove,
+  onRemove,
+  onBan,
   hasShortcuts = true,
   placement = 'footer',
 }: ActionBarProps) {
@@ -54,29 +53,19 @@ export function ActionBar({
         <Check />
         Approve
       </Button>
-      {/* Task 9.2 adds the dialogs that these two open. */}
-      <Tooltip content={UNAVAILABLE_REASON}>
-        <Button
-          size={size}
-          className={className}
-          aria-keyshortcuts={keys('remove')}
-          aria-disabled="true"
-        >
-          <Trash2 />
-          Remove…
-        </Button>
-      </Tooltip>
-      <Tooltip content={UNAVAILABLE_REASON}>
-        <Button
-          size={size}
-          className={className}
-          aria-keyshortcuts={keys('ban')}
-          aria-disabled="true"
-        >
-          <Ban />
-          Ban…
-        </Button>
-      </Tooltip>
+      <Button
+        size={size}
+        className={className}
+        aria-keyshortcuts={keys('remove')}
+        onClick={onRemove}
+      >
+        <Trash2 />
+        Remove…
+      </Button>
+      <Button size={size} className={className} aria-keyshortcuts={keys('ban')} onClick={onBan}>
+        <Ban />
+        Ban…
+      </Button>
     </div>
   );
 }

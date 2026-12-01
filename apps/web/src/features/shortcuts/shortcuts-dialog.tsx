@@ -51,6 +51,7 @@ export function ShortcutsDialog({ open, onOpenChange, returnFocusTo }: Shortcuts
       <div className="flex flex-col gap-6">
         <Switch
           label="Single-key shortcuts"
+          description="With NVDA, if the single keys do nothing, press NVDA + Space."
           checked={shortcutsEnabled}
           onCheckedChange={(checked) => updateSettings({ shortcutsEnabled: checked })}
         />

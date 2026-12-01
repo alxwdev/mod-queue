@@ -43,12 +43,12 @@ export function AuthorHistory({ author, now }: AuthorHistoryProps) {
         )}
       </div>
       <p className="text-sm text-fg-muted">
-        <span className="font-medium text-fg">{author.username}</span>
-        <span aria-hidden="true"> · </span>
-        joined <time dateTime={author.createdAt}>{formatTimeAgo(author.createdAt, now)}</time>
-        <span aria-hidden="true"> · </span>
-        <span className="tabular-nums">{formatCount(stats.removals, 'removal')}</span>
-        <span aria-hidden="true"> · </span>
+        <span className="font-medium text-fg">{author.username}</span>{' '}
+        <span aria-hidden="true">·</span> joined{' '}
+        <time dateTime={author.createdAt}>{formatTimeAgo(author.createdAt, now)}</time>{' '}
+        <span aria-hidden="true">·</span>{' '}
+        <span className="tabular-nums">{formatCount(stats.removals, 'removal')}</span>{' '}
+        <span aria-hidden="true">·</span>{' '}
         <span className="tabular-nums">{formatCount(stats.bans, 'ban')}</span>
       </p>
       {history.length === 0 ? (
@@ -57,16 +57,14 @@ export function AuthorHistory({ author, now }: AuthorHistoryProps) {
         <ol aria-label="Removals and bans" className="flex flex-col divide-y divide-line">
           {history.map((action) => (
             <li key={action.id} className="py-2 text-xs text-fg-muted">
-              <span className="font-medium text-fg">{actionLabel(action)}</span>
+              <span className="font-medium text-fg">{actionLabel(action)}</span>{' '}
               {action.reasonTitle !== null && (
                 <>
-                  <span aria-hidden="true"> · </span>
-                  {action.reasonTitle}
+                  <span aria-hidden="true">·</span> {action.reasonTitle}{' '}
                 </>
               )}
-              <span aria-hidden="true"> · </span>
-              by {action.moderator.username}
-              <span aria-hidden="true"> · </span>
+              <span aria-hidden="true">·</span> by {action.moderator.username}{' '}
+              <span aria-hidden="true">·</span>{' '}
               <time dateTime={action.createdAt} className="tabular-nums">
                 {formatTimeAgo(action.createdAt, now)}
               </time>

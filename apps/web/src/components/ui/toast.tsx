@@ -7,6 +7,7 @@ import { cn } from '@/lib/cn';
 import { Button } from './button';
 import { IconButton } from './icon-button';
 import { TooltipProvider } from './tooltip';
+import { VisuallyHidden } from './visually-hidden';
 
 type ToastVariant = 'neutral' | 'success' | 'warning' | 'danger';
 
@@ -38,6 +39,10 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
   const lastId = useRef(0);
+  // Radix announces a toast in a live region that it mounts empty and fills two frames later. NVDA
+  // did not read it (docs/accessibility.md), so Radix mounts it in this element, which is a live
+  // region from the first render on.
+  const [announcements, setAnnouncements] = useState<HTMLElement | null>(null);
 
   const show = useCallback((options: ToastOptions) => {
     lastId.current += 1;
@@ -59,8 +64,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   return (
     <ToastContext value={value}>
-      <ToastPrimitive.Provider swipeDirection="right">
+      <ToastPrimitive.Provider
+        swipeDirection="right"
+        announcerContainer={announcements ?? undefined}
+      >
         {children}
+        {/* The explicit aria-live also keeps it out of the aria-hidden of an open Radix dialog. */}
+        <VisuallyHidden
+          ref={setAnnouncements}
+          aria-live="polite"
+          data-testid="toast-announcements"
+        />
         {/* Own provider for the Close tooltips: the app's TooltipProvider sits below this one. */}
         <TooltipProvider>
           {toasts.map(({ id, open, ...options }) => (
@@ -74,7 +88,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             />
           ))}
         </TooltipProvider>
-        <ToastPrimitive.Viewport className="fixed inset-x-0 bottom-20 z-toast flex flex-col gap-2 px-4 md:right-6 md:bottom-6 md:left-auto md:w-96 md:px-0" />
+        <ToastPrimitive.Viewport className="fixed inset-x-0 bottom-20 z-toast flex flex-col gap-2 px-4 md:right-6 md:bottom-24 md:left-auto md:w-96 md:px-0" />
       </ToastPrimitive.Provider>
     </ToastContext>
   );

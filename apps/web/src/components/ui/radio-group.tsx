@@ -1,7 +1,7 @@
 'use client';
 
 import { RadioGroup as RadioGroupPrimitive } from 'radix-ui';
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 type RadioGroupProps = Omit<
@@ -15,8 +15,17 @@ type RadioGroupProps = Omit<
 };
 
 /** A labelled group of RadioGroupItems; the arrow keys move between them and select. */
-export function RadioGroup({ label, description, className, children, ...props }: RadioGroupProps) {
+export function RadioGroup({
+  label,
+  description,
+  className,
+  onFocus,
+  onBlur,
+  children,
+  ...props
+}: RadioGroupProps) {
   const id = useId();
+  const [hasFocus, setHasFocus] = useState(false);
   const labelId = `${id}-label`;
   const descriptionId = description ? `${id}-description` : undefined;
 
@@ -37,6 +46,19 @@ export function RadioGroup({ label, description, className, children, ...props }
         aria-describedby={descriptionId}
         className="flex flex-col gap-2"
         {...props}
+        // A focus scope (a dialog) takes the group for its first control, so Shift+Tab on an item of
+        // the group would go out of the dialog, and Radix would bring the focus back to the item.
+        // While an item has the focus, only the item is a tab stop. Without the focus the prop must
+        // be absent: undefined would replace the tab stop of Radix.
+        {...(hasFocus && { tabIndex: -1 })}
+        onFocus={(event) => {
+          onFocus?.(event);
+          setHasFocus(true);
+        }}
+        onBlur={(event) => {
+          onBlur?.(event);
+          if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false);
+        }}
       >
         {children}
       </RadioGroupPrimitive.Root>
@@ -73,7 +95,8 @@ export function RadioGroupItem({
       >
         <RadioGroupPrimitive.Indicator className="size-2 rounded-full bg-accent" />
       </RadioGroupPrimitive.Item>
-      <span className="flex flex-col peer-disabled:opacity-50">
+      {/* min-w-0: a long word breaks; without it, the word makes the group wider than its parent. */}
+      <span className="flex min-w-0 flex-col break-words peer-disabled:opacity-50">
         <label htmlFor={itemId} className="text-sm text-fg">
           {label}
         </label>

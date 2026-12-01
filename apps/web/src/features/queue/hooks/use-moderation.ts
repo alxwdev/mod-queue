@@ -6,7 +6,13 @@ import {
 } from '@apollo/client';
 import { toErrorLike } from '@apollo/client/errors';
 import { useApolloClient } from '@apollo/client/react';
-import { UNDO_WINDOW_MS } from '@modqueue/shared';
+import {
+  type BanFormValues,
+  type RemoveFormValues,
+  toBanInput,
+  toRemoveInput,
+  UNDO_WINDOW_MS,
+} from '@modqueue/shared';
 import { useEffect, useMemo, useRef } from 'react';
 import { useToast } from '@/components/ui/toast';
 import {
@@ -31,10 +37,6 @@ import type {
   UndoModerationMutation,
 } from '@/gql/graphql';
 import { formatCount } from '@/lib/format/number';
-
-// Task 9.1 replaces these two with the types of the shared form schema.
-export type RemoveFormValues = { removalReasonId: string; messageToUser?: string | null };
-export type BanFormValues = RemoveFormValues & { durationDays: number | null };
 
 type ModerationPayload = ModerationPayloadFieldsFragment;
 
@@ -128,7 +130,7 @@ async function sendCommand(
     case 'remove': {
       const { data } = await client.mutate({
         mutation: REMOVE_CONTENT_MUTATION,
-        variables: { input: { contentIds, ...command.values } },
+        variables: { input: toRemoveInput(contentIds, command.values) },
         optimisticResponse: { removeContent: optimistic },
         update: (cache, result) => updateQueue(cache, result.data?.removeContent, snapshots),
       });
@@ -137,7 +139,7 @@ async function sendCommand(
     case 'ban': {
       const { data } = await client.mutate({
         mutation: BAN_AUTHOR_MUTATION,
-        variables: { input: { contentIds, ...command.values } },
+        variables: { input: toBanInput(contentIds, command.values) },
         optimisticResponse: { banAuthor: optimistic },
         update: (cache, result) => updateQueue(cache, result.data?.banAuthor, snapshots),
       });
