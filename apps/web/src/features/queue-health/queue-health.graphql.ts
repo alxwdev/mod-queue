@@ -1,5 +1,15 @@
 import { graphql } from '@/gql';
 
+export const QUEUE_PENDING_COUNT_QUERY = graphql(`
+  query QueuePendingCount {
+    queueHealth {
+      summary {
+        pendingCount
+      }
+    }
+  }
+`);
+
 export const QUEUE_HEALTH_QUERY = graphql(`
   query QueueHealth {
     queueHealth {

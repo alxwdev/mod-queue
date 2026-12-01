@@ -9,4 +9,8 @@ export const typePolicies: TypePolicies = {
       modLog: relayStylePagination(['filter']),
     },
   },
+  // These have no id: without a merge, the result of one query replaces the fields that another
+  // query needs, and the two queries refetch each other.
+  QueueHealth: { merge: true },
+  QueueSummary: { merge: true },
 };

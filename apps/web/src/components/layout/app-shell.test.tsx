@@ -12,7 +12,9 @@ jest.mock('next/navigation', () => ({ usePathname: () => window.location.pathnam
 
 const moderator = { __typename: 'Moderator', id: 'm1', username: 'mod_aurora' };
 
-const navLinks = ['Queue', 'Mod log', 'Queue health', 'Removal reasons'];
+// With the pending count of the default handler.
+const queueLink = 'Queue, 10,512 pending';
+const navLinks = [queueLink, 'Mod log', 'Queue health', 'Removal reasons'];
 
 function renderShell(route = '/queue') {
   return renderWithProviders(
@@ -51,6 +53,7 @@ describe('AppShell', () => {
     renderShell();
     const nav = screen.getByRole('navigation', { name: 'Main' });
     const switcher = await screen.findByRole('button', { name: 'Acting as mod_aurora' });
+    await within(nav).findByRole('link', { name: queueLink });
 
     await user.tab();
     await user.tab();
@@ -79,14 +82,15 @@ describe('AppShell', () => {
   });
 
   it.each([
-    ['/queue', 'Queue'],
+    ['/queue', queueLink],
     ['/log', 'Mod log'],
     ['/health', 'Queue health'],
     ['/reasons', 'Removal reasons'],
     ['/reasons/new', 'Removal reasons'],
-  ])('marks the link of %s as the current page', (route, current) => {
+  ])('marks the link of %s as the current page', async (route, current) => {
     renderShell(route);
     const nav = screen.getByRole('navigation', { name: 'Main' });
+    await within(nav).findByRole('link', { name: queueLink });
 
     for (const name of navLinks) {
       const link = within(nav).getByRole('link', { name });
@@ -101,7 +105,7 @@ describe('AppShell', () => {
 
     await user.click(screen.getByRole('button', { name: 'Menu' }));
     const sheet = screen.getByRole('dialog', { name: 'Menu' });
-    const sheetLink = within(sheet).getByRole('link', { name: 'Queue' });
+    const sheetLink = await within(sheet).findByRole('link', { name: queueLink });
 
     // Radix focuses the first control of the body.
     await waitFor(() => expect(sheetLink).toHaveFocus());

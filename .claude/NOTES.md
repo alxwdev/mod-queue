@@ -67,6 +67,9 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - With `layout="vertical"` (horizontal bars), the arrow keys of the Recharts 3.11.3 accessibility layer are swapped: the left one goes to the next bar, and on the first bar the right one does nothing. (from 10.2)
 - Do not pass `--maxWorkers` to the API tests: it overrides `maxWorkers: 1` of `packages/api/jest.config.ts`, the files share one database, and they fail with foreign key errors and deadlocks. (from 10.2)
 - In forced colors, the browser changes a text colour but not the `fill` of an SVG: give SVG text `fill: currentColor` and set the colour with a text utility on an HTML parent (`TEXT_PROPS` in `chart-parts.tsx`). (from 10.2)
+- `cache.evict` refetches an active query only when its field was in the cache: while a request of the query is in flight (its answer can be from before the action) and after one that failed, Apollo does nothing (seen in Jest: two approves 100 ms apart left the badge one too high). `onQueryUpdated` of the mutation is called also then; `reobserve({ fetchPolicy: 'network-only' })` cancels the older request, `refetch()` does not, and the query needs `context: { queryDeduplication: false }` (`refetchPendingCount` in `use-moderation.ts`). The mod log and the queue health screen do not do this. (from 10.3)
+- Do not build an accessible name with `aria-label` on a link or button that shows other text: axe 4.14 in a browser reports `label-content-name-mismatch` (WCAG 2.5.3), also when only the punctuation and a space differ; `jest-axe` does not see it. From several visible and hidden parts, Chrome puts a space between them ("Queue , 10,512 pending"). Use one hidden text with the whole name, and `aria-hidden` on the visible parts (`QueueLabel` in `main-nav.tsx`). (from 10.3)
+- A test that renders `AppShell` or `MainNav` sends `QueuePendingCount`: the default MSW handler serves 10,512 (`buildQueuePendingCount()`), and the link of the queue is then named "Queue, 10,512 pending". (from 10.3)
 
 ## 2.4
 
@@ -302,6 +305,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - In Playwright, the queue `listbox` counts as hidden: its rows are absolutely positioned, so it has no height. Wait for `getByRole('option')`, not for the listbox. The filter menus are buttons named Reason, Type, Community, Age and "Sort: Oldest first" (the current sort); their items are `menuitemcheckbox` and `menuitemradio`. The chips are buttons "Remove filter: Spam" in the list "Active filters", next to Clear all. Below `md`, the button Filters opens the dialog "Filters" with Apply. (from 6.1)
 - Mod log: the link "Mod log" of the navigation, the searchbox "Search" (the URL has `q` 300 ms after the last letter), the rows of the table "Moderator actions, newest first". The cards are in the DOM too, hidden by CSS: look inside the table. (from 10.1)
+- The navigation link to the queue is named "Queue, 500 pending" in the E2E preset, and "Queue" until the count is there. `{ name: 'Queue' }` without `exact` also matches "Queue health": use `{ name: /^Queue, / }`. The count follows every action and undo; after it, the number is that of the server, so it can check an action as well as the count of the toolbar. (from 10.3)
 
 ## 11.1
 

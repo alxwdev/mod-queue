@@ -86,3 +86,11 @@ export function buildQueueHealth(overrides: Partial<QueueHealthData> = {}): Queu
     ...overrides,
   };
 }
+
+/** The `queueHealth` field as the `QueuePendingCount` query gets it. */
+export function buildQueuePendingCount(pendingCount = 10512) {
+  return {
+    __typename: 'QueueHealth' as const,
+    summary: { __typename: 'QueueSummary' as const, pendingCount },
+  };
+}

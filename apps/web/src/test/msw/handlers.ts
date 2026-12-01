@@ -18,6 +18,8 @@ import type {
   QueueHealthQueryVariables,
   QueueMetaQuery,
   QueueMetaQueryVariables,
+  QueuePendingCountQuery,
+  QueuePendingCountQueryVariables,
   QueueQuery,
   QueueQueryVariables,
   RemovalReasonsQuery,
@@ -37,7 +39,7 @@ import {
   buildUndoPayload,
   fixtureItemNumber,
 } from '@/test/fixtures/queue';
-import { buildQueueHealth } from '@/test/fixtures/queue-health';
+import { buildQueueHealth, buildQueuePendingCount } from '@/test/fixtures/queue-health';
 import {
   ARCHIVED_REMOVAL_REASON,
   findRemovalReason,
@@ -115,6 +117,9 @@ export const handlers: RequestHandler[] = [
   ),
   api.query<QueueHealthQuery, QueueHealthQueryVariables>('QueueHealth', () =>
     HttpResponse.json({ data: { queueHealth: buildQueueHealth() } }),
+  ),
+  api.query<QueuePendingCountQuery, QueuePendingCountQueryVariables>('QueuePendingCount', () =>
+    HttpResponse.json({ data: { queueHealth: buildQueuePendingCount() } }),
   ),
   api.query<RemovalReasonsQuery, RemovalReasonsQueryVariables>('RemovalReasons', ({ variables }) =>
     HttpResponse.json({

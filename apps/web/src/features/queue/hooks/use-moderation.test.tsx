@@ -11,8 +11,10 @@ import {
   QUEUE_SEARCH_PARAMS_DEFAULTS,
   toQueueVariables,
 } from '@/features/queue/lib/queue-search-params';
+import { QUEUE_PENDING_COUNT_QUERY } from '@/features/queue-health/queue-health.graphql';
 import { buildModLogPage } from '@/test/fixtures/mod-log';
 import { buildQueuePage } from '@/test/fixtures/queue';
+import { buildQueuePendingCount } from '@/test/fixtures/queue-health';
 import { server } from '@/test/msw/server';
 import { useModeration } from './use-moderation';
 
@@ -449,6 +451,40 @@ describe('useModeration', () => {
     await finish(approved);
     expect(cache.readQuery({ query: QUEUE_HEALTH_QUERY })).toBeNull();
   });
+
+  it.each<[string, (moderation: ReturnType<typeof useModeration>) => Promise<unknown>]>([
+    ['approve', (moderation) => moderation.approve(['content-00002'])],
+    ['remove', (moderation) => moderation.remove(['content-00002'], REMOVE)],
+    ['ban', (moderation) => moderation.ban(['content-00002'], BAN)],
+  ])(
+    '%s loads the pending count again while an older request for it is in flight',
+    async (_name, command) => {
+      let requests = 0;
+      serve(
+        api.query('QueuePendingCount', () => {
+          requests += 1;
+          // The first request gets no answer.
+          if (requests === 1) return new Promise<never>(() => {});
+          return HttpResponse.json({ data: { queueHealth: buildQueuePendingCount(119) } });
+        }),
+      );
+      const { result } = renderHook(
+        () => ({
+          moderation: useModeration({ queueVariables: variables }),
+          // As the badge of the navigation does it.
+          count: useQuery(QUEUE_PENDING_COUNT_QUERY, { context: { queryDeduplication: false } })
+            .data,
+        }),
+        { wrapper: Providers },
+      );
+      await waitFor(() => expect(requests).toBe(1));
+
+      await run(() => command(result.current.moderation));
+
+      await waitFor(() => expect(result.current.count?.queueHealth.summary.pendingCount).toBe(119));
+      expect(requests).toBe(2);
+    },
+  );
 
   it('undo drops the cached queue health and mod log with the response, not before it', async () => {
     serve();
