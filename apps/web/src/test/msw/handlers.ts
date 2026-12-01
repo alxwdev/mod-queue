@@ -14,6 +14,8 @@ import type {
   ModLogMetaQueryVariables,
   ModLogQuery,
   ModLogQueryVariables,
+  QueueHealthQuery,
+  QueueHealthQueryVariables,
   QueueMetaQuery,
   QueueMetaQueryVariables,
   QueueQuery,
@@ -35,6 +37,7 @@ import {
   buildUndoPayload,
   fixtureItemNumber,
 } from '@/test/fixtures/queue';
+import { buildQueueHealth } from '@/test/fixtures/queue-health';
 import {
   ARCHIVED_REMOVAL_REASON,
   findRemovalReason,
@@ -109,6 +112,9 @@ export const handlers: RequestHandler[] = [
         })),
       },
     }),
+  ),
+  api.query<QueueHealthQuery, QueueHealthQueryVariables>('QueueHealth', () =>
+    HttpResponse.json({ data: { queueHealth: buildQueueHealth() } }),
   ),
   api.query<RemovalReasonsQuery, RemovalReasonsQueryVariables>('RemovalReasons', ({ variables }) =>
     HttpResponse.json({

@@ -62,6 +62,11 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - Chrome drops the space between two items of a flex box, also a `{' '}` in the JSX, and a space inside an `aria-hidden` separator goes with it: the accessibility tree then joins the words, as NVDA does ("Rule break2"). Use inline text, with the spaces outside the hidden separator (`preview-pane.tsx`); a space at the end of a flex item needs `whitespace-pre-wrap`. Jest cannot show it; look at the accessibility tree of the browser (CDP `Accessibility.getFullAXTree`). (from 9.4)
 - z-index: sheets 20, toasts 30, dialogs 40, menus and tooltips 50 (`globals.css`, owner's choice): a toast is behind a dialog and its scrim. A toast that was open before a dialog takes no pointer while the dialog is open (Radix sets `pointer-events: none`). (from 9.4)
 - A screenshot of `page.screenshot()` resets a device size that was set with CDP `Emulation.setDeviceMetricsOverride`: use `page.setViewportSize` and write down `innerWidth`. Positions of elements in a dialog that scrolls are only comparable with `scrollTop` added. (from 9.4)
+- A visually hidden text (`sr-only`, `VisuallyHidden`) is positioned absolutely: below the fold of `main` it makes the document itself scroll (a second scroll bar) when no element between it and `main` is positioned. Put `relative` on its card or region (`chart-figure.tsx`, `mod-log-table.tsx`). Jest does not see it: compare `innerWidth` with `document.documentElement.clientWidth` in the browser. (from 10.2)
+- Recharts 3 renders in Jest without extra config, but it also measures its labels with `getBoundingClientRect`, and the 800 × 600 px of `jest.setup.ts` leave no space for them: give only `HTMLDivElement` that size (`charts.test.tsx`). Recharts leaves a measuring span with the last label in `document.body`: look for a label inside the chart. (from 10.2)
+- With `layout="vertical"` (horizontal bars), the arrow keys of the Recharts 3.11.3 accessibility layer are swapped: the left one goes to the next bar, and on the first bar the right one does nothing. (from 10.2)
+- Do not pass `--maxWorkers` to the API tests: it overrides `maxWorkers: 1` of `packages/api/jest.config.ts`, the files share one database, and they fail with foreign key errors and deadlocks. (from 10.2)
+- In forced colors, the browser changes a text colour but not the `fill` of an SVG: give SVG text `fill: currentColor` and set the colour with a text utility on an HTML parent (`TEXT_PROPS` in `chart-parts.tsx`). (from 10.2)
 
 ## 2.4
 
@@ -286,6 +291,8 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `main-nav.tsx` renders each link as icon + label: the badge goes after the label (`ml-auto` puts it at the right edge of the sidebar). `MainNav` renders twice: in the bar and sidebar (`variant="shell"`) and in the phone menu sheet (`variant="sheet"`), so the badge shows in both. (from 4.4)
 - From 10.1 on, an undo evicts the cached `queueHealth` and `modLog` too (owner's request), with the response of the server: the badge must show the new count after an undo as well. The note of 7.1 in the group 10.1 is out of date. (from 10.1)
+- `QueueHealth` and `QueueSummary` have no id, so the Apollo cache replaces the stored `queueHealth` with the one of the last query: after a write of `QueuePendingCount`, the data of `QueueHealth` on the same page reads as `null` (checked with an `InMemoryCache` in Node), and the two queries could refetch each other. With the type policies `QueueHealth: { merge: true }` and `QueueSummary: { merge: true }` in `type-policies.ts` both queries keep their data (checked too). (from 10.2)
+- The default MSW handler `QueueHealth` serves `buildQueueHealth()` of `src/test/fixtures/queue-health.ts` (10,512 pending). (from 10.2)
 
 ## 10.4
 
@@ -304,11 +311,13 @@ What a later task must know or do. Each heading is the ID of the task that its n
 
 - `reasons.spec.ts`: the list is `getByRole('list', { name: 'Removal reasons' })`, its buttons are "Edit <title>" and "Archive <title>" (`exact: true`: a title can be a part of another one). "New reason" opens the dialog "New reason" (Title, Message template, "Create reason"), Edit the dialog "Edit reason" ("Save"), Archive the alertdialog "Archive “<title>”?" (Cancel, Archive). Go to the queue with the link of the navigation, not with `goto`, or the check does not prove "without a reload". The spec leaves its reason in the E2E database (archived): reset the database first. (from 9.3)
 - `mod-log.spec.ts`: the filters are the button "Action: All" (its name has the types that are on), the select "Moderator", the date inputs "From" and "To", the searchbox "Search". `getByLabel('Moderator')` needs `exact: true`: the region and the list are named "Moderator actions, newest first". A filter reaches the URL after 300 ms (the menu at once). The e2e preset has 100 actions: "100 actions" (`role="status"`), "Load 50 more · 50 left", then "All 100 actions are shown." with the focus. (from 10.1)
+- `health.spec.ts`: the tiles are a `<dl>` (terms "Pending in the queue", "Reports, last 24 hours", "Handled, last 24 hours", "Median time to action, last 24 hours"), the figures are named "Reports per hour, last 48 hours", "Median time to action, last 14 days" and "Top report reasons, last 14 days". The first two charts have `role="application"`, the third `role="img"`. "Show data table" opens the table of its figure. Wait for the third `figure svg.recharts-surface`: the charts are lazy chunks. (from 10.2)
 
 ## 11.3
 
 - `next.config.ts` exports `withSentryConfig(nextConfig, …)`: wrap the bundle analyzer inside it, `withSentryConfig(withBundleAnalyzer(nextConfig), …)`. The browser SDK (`src/instrumentation-client.ts`) has `browserTracingIntegration` and no Replay, and it is part of the first-load JS of every page. (from 5.1)
 - Scroll profile (owner's choice in 5.4): from about 4,600 loaded queue items on, each page load gives long tasks over 50 ms (about 200 ms at 6,000, up to 530 ms at 7,000), because Apollo reads the whole merged `queue` list two times per page (`diff` → `executeSubSelectedArray`, with the `read` of `relayStylePagination`). The virtualized list itself has none. Find out where the second read comes from and remove it, then measure again and update `docs/quality.md`. Pages that are stored apart in the cache would scale, but break the single-list design of the 6.4 cache helpers: ask the owner first. In a production build the method names in a CPU profile stay readable (`diff`, `readField`). (from 5.4)
+- Recharts is in lazy chunks that only `/health` loads (checked in the browser on `next start`: no file with Recharts on `/queue`): one shared chunk of 340 KB raw (100 KB compressed) and one chunk per chart of 28 to 50 KB raw. They start to load when the numbers arrive, after the `QueueHealth` response. The `resource-summary:script:size` budget counts them on `/health`. (from 10.2)
 
 ## 11.4
 
@@ -324,6 +333,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - The second NVDA test is done (2026-12-01, `docs/accessibility.md`, "Second run"); it has no moderation dialog on a phone and no reasons screen. Open after the third run (which checked the fixes): the name of the moderation dialog is spoken twice on open (the cause is not the focus on the group: that was refuted), and the confirmation error is read twice on the first submit. (from 9.4)
 - The reasons screen has had no NVDA check. Check the focus after an archive (heading of the next card), the toasts "Reason created", "Reason saved" and "Reason archived", the alert "Couldn't save the reason." in the footer of the form, and the description of the message template, which has the four placeholders (is it too long?). (from 9.3)
 - The mod log has had no NVDA check. Check the count after a filter (a status region that shows a skeleton while it loads), the name of the "Load 50 more" button after a page (it changes while it has the focus), the focus on "All 100 actions are shown.", the error below To, and the table and its region (two names that are the same). (from 10.1)
+- The queue health screen has had no NVDA check. Check the name of a chart with the focus ("…: chart, left and right arrow keys read the values"), the values that the arrow keys read (a `status` in the tooltip, which appears with its text), "Loading the queue health", and the names of the three "Show data table" controls. (from 10.2)
 
 ## 12.2
 
