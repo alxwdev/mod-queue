@@ -4,7 +4,7 @@ What was tested with the keyboard and with assistive technology, how, and the re
 
 ## Queue: NVDA + Chrome (task 8.4)
 
-**Status:** run on 2026-11-30: 16 pass, 6 fail (5, 7, 12, 17, 18, 21), 1 note (13). The agent ran the checks at the owner's request, in place of the owner; the owner has not listened to the speech, and the defects are to be fixed in 9.2 and 9.4 (`.claude/NOTES.md`), with a second test after that.
+**Status:** run on 2026-11-30: 16 pass, 6 fail (5, 7, 12, 17, 18, 21), 1 note (13). The agent ran the checks at the owner's request, in place of the owner; the owner has not listened to the speech. The fixes of 9.2 (toasts, repeated announcements) are in but not checked with NVDA; the other defects are for 9.4 (`.claude/NOTES.md`), with a second test after that.
 
 | What     | Value                                                                   |
 | -------- | ----------------------------------------------------------------------- |
@@ -89,7 +89,8 @@ Result: `pass`, `fail` or `note`, with what NVDA said.
   - The preview (heading, Approve button), the item sheet and the "Queue is clear" heading are in browse mode: the letters do not reach the app there, until `NVDA+Space`. After `Esc` from the preview, the sheet or the shortcuts dialog, the row gets the focus and focus mode is on again. Not tested: letters in the shortcuts dialog and on a toast.
   - In focus mode that NVDA turned on by itself, the first `Esc` ends focus mode (nothing is spoken, and `j` does nothing after it); the second `Esc` reaches the app. In browse mode, or after `NVDA+Space`, the first `Esc` reaches the app. After the first `Esc`, `NVDA+Space` or `Tab` away and back turns focus mode on again.
 
-- Known defects (2026-11-30, not fixed): the "Approved" toast is not spoken (checks 5, 7, 17, 18, 21), while "Undone" after `z` is. The repeated "200 selected (max per action)" is not spoken (check 12). "Undone" is not spoken after Undo in the toast (check 9). After the check of 17 and "Clear all" of the filters, "Showing 499 reports" was spoken; the database had 500 pending items before it, and a row read 35 s later said "1 of 500". By the code, not reproduced: an undo raises only the count of the list on screen, so the cached list without filters keeps 499 until the refetch. When to fix them: the notes of 9.2 and 9.4 in `.claude/NOTES.md`; a second test follows.
+- Defects (2026-11-30), fixed in 9.2, not checked with NVDA: the "Approved" toast is not spoken (checks 5, 7, 17, 18, 21), while "Undone" after `z` is; "Undone" is not spoken after Undo in the toast (check 9). Radix now announces the toasts inside a polite live region that is on the page before them. The repeated "200 selected (max per action)" is not spoken (check 12): the announcer now has two regions that take the messages in turns. In Chromium (not NVDA), the announcement of a remove and of an undo toast was in one region only.
+- Known defect (2026-11-30, not fixed): after the check of 17 and "Clear all" of the filters, "Showing 499 reports" was spoken; the database had 500 pending items before it, and a row read 35 s later said "1 of 500". By the code, not reproduced: an undo raises only the count of the list on screen, so the cached list without filters keeps 499 until the refetch. When to fix them: the notes of 9.2 and 9.4 in `.claude/NOTES.md`; a second test follows.
 - Seen in passing: in browse mode, `Enter` in the list acts on the place of the NVDA cursor, not on the focused row (the active row went from 3 to 1). `Tab` to the Preview region reads the whole preview, and some words run together ("CommentBudget TravelKamron88", "Rule break2").
 
 ### Checks of the same flow without a screen reader

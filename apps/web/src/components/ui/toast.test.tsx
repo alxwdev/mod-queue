@@ -79,6 +79,21 @@ describe('Toast', () => {
     expect(announcement).toHaveAttribute('aria-live', 'polite');
   });
 
+  it('announces inside a polite region that is on the page before the toast', async () => {
+    const user = userEvent.setup();
+    renderShowButton({ title: 'Approved' });
+    const region = screen.getByTestId('toast-announcements');
+    expect(region).toHaveAttribute('aria-live', 'polite');
+    expect(region).toBeEmptyDOMElement();
+
+    await user.click(screen.getByRole('button', { name: 'Show' }));
+
+    const announcement = await findAnnouncement('Approved');
+    expect(region).toContainElement(announcement);
+    // Once: nothing else in the region.
+    expect(region).toHaveTextContent(/^Notification Approved$/);
+  });
+
   it('announces the altText of the action in place of its label', async () => {
     const user = userEvent.setup();
     renderShowButton({
