@@ -460,7 +460,10 @@ describe('ModerationDialog', () => {
 
       await user.keyboard('{Control>}{Enter}{/Control}');
 
-      await waitFor(() => expect(alertsWith(text)).not.toContain(firstAlert));
+      // Both regions are empty until the next frame: wait for the text in the other region, not for
+      // the first region to be cleared.
+      const otherAlerts = () => alertsWith(text).filter((region) => region !== firstAlert);
+      await waitFor(() => expect(otherAlerts()).toHaveLength(1));
       expect(alertsWith(text)).toHaveLength(1);
     });
 
