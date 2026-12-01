@@ -17,6 +17,7 @@
     "@modqueue/api": "workspace:*",
     "@modqueue/shared": "workspace:*",
     "@sentry/nextjs": "10.78.0",
+    "@tanstack/react-table": "8.21.3",
     "@tanstack/react-virtual": "3.14.28",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",

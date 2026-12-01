@@ -5,11 +5,13 @@ import { act, renderHook, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { delay, graphql, HttpResponse, type RequestHandler } from 'msw';
 import { Providers } from '@/app/providers';
+import { MOD_LOG_QUERY } from '@/features/mod-log/mod-log.graphql';
 import { QUEUE_ITEM_FIELDS, QUEUE_QUERY } from '@/features/queue/graphql/queue.graphql';
 import {
   QUEUE_SEARCH_PARAMS_DEFAULTS,
   toQueueVariables,
 } from '@/features/queue/lib/queue-search-params';
+import { buildModLogPage } from '@/test/fixtures/mod-log';
 import { buildQueuePage } from '@/test/fixtures/queue';
 import { server } from '@/test/msw/server';
 import { useModeration } from './use-moderation';
@@ -446,6 +448,35 @@ describe('useModeration', () => {
 
     await finish(approved);
     expect(cache.readQuery({ query: QUEUE_HEALTH_QUERY })).toBeNull();
+  });
+
+  it('undo drops the cached queue health and mod log with the response, not before it', async () => {
+    serve();
+    const { result } = await renderLoaded();
+    const { cache } = result.current.client;
+    const modLog = { query: MOD_LOG_QUERY, variables: { first: 50, filter: {} } };
+    await run(() => result.current.moderation.approve(['content-00002']));
+    cache.writeQuery({
+      query: QUEUE_HEALTH_QUERY,
+      data: {
+        queueHealth: {
+          __typename: 'QueueHealth',
+          summary: { __typename: 'QueueSummary', pendingCount: 119 },
+        },
+      },
+    });
+    cache.writeQuery({ ...modLog, data: { modLog: buildModLogPage(50, { totalCount: 50 }) } });
+
+    const undone = await start(() => result.current.moderation.undoLast());
+    expect(cache.readQuery({ query: QUEUE_HEALTH_QUERY, optimistic: true })).not.toBeNull();
+    expect(cache.readQuery({ ...modLog, optimistic: true })).not.toBeNull();
+
+    await finish(undone);
+    expect(cache.readQuery({ query: QUEUE_HEALTH_QUERY })).toBeNull();
+    expect(cache.readQuery(modLog)).toBeNull();
+    // The restored item is in the list of the cache, so it stays.
+    expect(result.current.ids).toContain('content-00002');
+    expect(statusOf(result.current.client, 'content-00002')).toBe('PENDING');
   });
 
   it('undo puts the item back at its sorted position', async () => {

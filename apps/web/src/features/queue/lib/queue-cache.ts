@@ -152,7 +152,10 @@ export function restoreToQueue(
   });
 }
 
-/** Drops the cached queue health and mod log, which an action makes stale, then collects garbage. */
+/**
+ * Drops the cached queue health and mod log, which an action or an undo makes stale, then collects
+ * garbage.
+ */
 export function evictQueueAggregates(cache: ApolloCache) {
   cache.evict({ id: 'ROOT_QUERY', fieldName: 'queueHealth' });
   cache.evict({ id: 'ROOT_QUERY', fieldName: 'modLog' });

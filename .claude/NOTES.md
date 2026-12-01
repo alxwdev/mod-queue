@@ -285,6 +285,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 ## 10.3
 
 - `main-nav.tsx` renders each link as icon + label: the badge goes after the label (`ml-auto` puts it at the right edge of the sidebar). `MainNav` renders twice: in the bar and sidebar (`variant="shell"`) and in the phone menu sheet (`variant="sheet"`), so the badge shows in both. (from 4.4)
+- From 10.1 on, an undo evicts the cached `queueHealth` and `modLog` too (owner's request), with the response of the server: the badge must show the new count after an undo as well. The note of 7.1 in the group 10.1 is out of date. (from 10.1)
 
 ## 10.4
 
@@ -293,6 +294,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 ## 10.5
 
 - In Playwright, the queue `listbox` counts as hidden: its rows are absolutely positioned, so it has no height. Wait for `getByRole('option')`, not for the listbox. The filter menus are buttons named Reason, Type, Community, Age and "Sort: Oldest first" (the current sort); their items are `menuitemcheckbox` and `menuitemradio`. The chips are buttons "Remove filter: Spam" in the list "Active filters", next to Clear all. Below `md`, the button Filters opens the dialog "Filters" with Apply. (from 6.1)
+- Mod log: the link "Mod log" of the navigation, the searchbox "Search" (the URL has `q` 300 ms after the last letter), the rows of the table "Moderator actions, newest first". The cards are in the DOM too, hidden by CSS: look inside the table. (from 10.1)
 
 ## 11.1
 
@@ -301,6 +303,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 ## 11.2
 
 - `reasons.spec.ts`: the list is `getByRole('list', { name: 'Removal reasons' })`, its buttons are "Edit <title>" and "Archive <title>" (`exact: true`: a title can be a part of another one). "New reason" opens the dialog "New reason" (Title, Message template, "Create reason"), Edit the dialog "Edit reason" ("Save"), Archive the alertdialog "Archive “<title>”?" (Cancel, Archive). Go to the queue with the link of the navigation, not with `goto`, or the check does not prove "without a reload". The spec leaves its reason in the E2E database (archived): reset the database first. (from 9.3)
+- `mod-log.spec.ts`: the filters are the button "Action: All" (its name has the types that are on), the select "Moderator", the date inputs "From" and "To", the searchbox "Search". `getByLabel('Moderator')` needs `exact: true`: the region and the list are named "Moderator actions, newest first". A filter reaches the URL after 300 ms (the menu at once). The e2e preset has 100 actions: "100 actions" (`role="status"`), "Load 50 more · 50 left", then "All 100 actions are shown." with the focus. (from 10.1)
 
 ## 11.3
 
@@ -320,6 +323,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - Second NVDA test (requested in the report of 9.4), what changed since the first: the count after "Clear all" is spoken after the answer of the server; the words of the preview (`Tab` to the Preview region); `Enter` on a row opens the item sheet with the focus on the heading, or on the Preview region when the details are not loaded ("Report details" was spoken 4 times); the line "With NVDA, if the single keys do nothing, press NVDA + Space." as the description of the switch in the shortcuts dialog; a toast that opens while a dialog is open is behind the scrim, but must still be spoken. Say "not checked with NVDA" in `docs/accessibility.md` until then. (from 9.4)
 - The second NVDA test is done (2026-12-01, `docs/accessibility.md`, "Second run"); it has no moderation dialog on a phone and no reasons screen. Open after the third run (which checked the fixes): the name of the moderation dialog is spoken twice on open (the cause is not the focus on the group: that was refuted), and the confirmation error is read twice on the first submit. (from 9.4)
 - The reasons screen has had no NVDA check. Check the focus after an archive (heading of the next card), the toasts "Reason created", "Reason saved" and "Reason archived", the alert "Couldn't save the reason." in the footer of the form, and the description of the message template, which has the four placeholders (is it too long?). (from 9.3)
+- The mod log has had no NVDA check. Check the count after a filter (a status region that shows a skeleton while it loads), the name of the "Load 50 more" button after a page (it changes while it has the focus), the focus on "All 100 actions are shown.", the error below To, and the table and its region (two names that are the same). (from 10.1)
 
 ## 12.2
 

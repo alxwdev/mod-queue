@@ -10,6 +10,10 @@ import type {
   ContentPreviewQueryVariables,
   CreateRemovalReasonMutation,
   CreateRemovalReasonMutationVariables,
+  ModLogMetaQuery,
+  ModLogMetaQueryVariables,
+  ModLogQuery,
+  ModLogQueryVariables,
   QueueMetaQuery,
   QueueMetaQueryVariables,
   QueueQuery,
@@ -23,6 +27,7 @@ import type {
   UpdateRemovalReasonMutation,
   UpdateRemovalReasonMutationVariables,
 } from '@/gql/graphql';
+import { buildModLogPage } from '@/test/fixtures/mod-log';
 import {
   buildContentPreview,
   buildModerationPayload,
@@ -38,6 +43,7 @@ import {
 
 // Three pages of 50, so that the default queue has a next page and an end.
 const DEFAULT_QUEUE_SIZE = 120;
+const DEFAULT_MOD_LOG_SIZE = 120;
 
 const api = graphql.link('/api/graphql');
 
@@ -78,6 +84,28 @@ export const handlers: RequestHandler[] = [
           __typename: 'Community' as const,
           id: `community-${community.slug}`,
           ...community,
+        })),
+      },
+    }),
+  ),
+  // The default mod log ignores the filter.
+  api.query<ModLogQuery, ModLogQueryVariables>('ModLog', ({ variables }) =>
+    HttpResponse.json({
+      data: {
+        modLog: buildModLogPage(variables.first, {
+          after: variables.after ?? null,
+          totalCount: DEFAULT_MOD_LOG_SIZE,
+        }),
+      },
+    }),
+  ),
+  api.query<ModLogMetaQuery, ModLogMetaQueryVariables>('ModLogMeta', () =>
+    HttpResponse.json({
+      data: {
+        moderators: ['mod_aurora', 'mod_birch', 'mod_cedar'].map((username) => ({
+          __typename: 'Moderator' as const,
+          id: `moderator-${username.replace('mod_', '')}`,
+          username,
         })),
       },
     }),

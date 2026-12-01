@@ -12,13 +12,13 @@ import {
   useEffectEvent,
   useImperativeHandle,
   useRef,
-  useState,
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import type { QueueItemFieldsFragment } from '@/gql/graphql';
 import { formatRelativeTime } from '@/lib/format/relative-time';
 import { useMediaQuery } from '@/lib/hooks/use-media-query';
+import { useMinuteClock } from '@/lib/hooks/use-minute-clock';
 import { QueueRow, topReasonOf } from './queue-row';
 
 // Fixed row heights (design.md): the list never measures a row. Below md, a row has a fourth line.
@@ -27,7 +27,6 @@ const PHONE_QUERY = '(width < 48rem)';
 const OVERSCAN = 8;
 // The next page loads when one of the last 10 loaded items renders.
 const LOAD_MORE_THRESHOLD = 10;
-const MINUTE_MS = 60_000;
 // The element id of a row is this prefix and the item id (QueueRow).
 const ROW_ID_PREFIX = 'queue-row-';
 
@@ -237,14 +236,4 @@ export function QueueList({
       </div>
     </div>
   );
-}
-
-// The time for the ages in the rows; it moves on every minute, so the ages stay true.
-function useMinuteClock() {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), MINUTE_MS);
-    return () => window.clearInterval(timer);
-  }, []);
-  return now;
 }

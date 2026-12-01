@@ -153,7 +153,7 @@ function optimisticUndo(entry: UndoEntry): UndoModerationMutation {
   const data = {
     undoModeration: {
       __typename: 'UndoPayload',
-      batchId: entry.batchId,
+      batchId: OPTIMISTIC_BATCH_ID,
       restored: entry.items.map((item) => ({ ...item, status: 'PENDING' as const })),
     },
   };
@@ -220,12 +220,10 @@ async function undoEntry(context: ModerationContext, entry: UndoEntry): Promise<
       optimisticResponse: optimisticUndo(entry),
       update: (cache, result) => {
         if (!result.data) return;
-        restoreToQueue(
-          cache,
-          context.queueVariables.current,
-          result.data.undoModeration.restored,
-          new Date(),
-        );
+        const { batchId, restored } = result.data.undoModeration;
+        restoreToQueue(cache, context.queueVariables.current, restored, new Date());
+        // The mod log can be on screen: the toast of an action stays open on the other screens.
+        if (batchId !== OPTIMISTIC_BATCH_ID) evictQueueAggregates(cache);
       },
     });
     const restoredIds = dataOf(data).undoModeration.restored.map((item) => item.id);
