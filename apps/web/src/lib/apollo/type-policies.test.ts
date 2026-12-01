@@ -57,6 +57,42 @@ const MOD_LOG: TypedDocumentNode<{ modLog: Connection }, ModLogVariables> = gql`
   }
 `;
 
+const PENDING_COUNT: TypedDocumentNode<{
+  queueHealth: {
+    __typename: 'QueueHealth';
+    summary: { __typename: 'QueueSummary'; pendingCount: number };
+  };
+}> = gql`
+  query TestPendingCount {
+    queueHealth {
+      summary {
+        pendingCount
+      }
+    }
+  }
+`;
+
+const HEALTH: TypedDocumentNode<{
+  queueHealth: {
+    __typename: 'QueueHealth';
+    summary: { __typename: 'QueueSummary'; pendingCount: number; handledLast24h: number };
+    topReasons: { __typename: 'ReasonCount'; reason: string; count: number }[];
+  };
+}> = gql`
+  query TestHealth {
+    queueHealth {
+      summary {
+        pendingCount
+        handledLast24h
+      }
+      topReasons {
+        reason
+        count
+      }
+    }
+  }
+`;
+
 /** A page of `ids`, as the API returns it for a connection of `nodeType` items. */
 function page(
   nodeType: 'Content' | 'ModAction',
@@ -211,6 +247,57 @@ describe('typePolicies', () => {
 
       expect(ids(approvalResult?.modLog)).toEqual(['a1', 'a2']);
       expect(ids(banResult?.modLog)).toEqual(['a3']);
+    });
+  });
+
+  describe('QueueHealth', () => {
+    it('keeps the data of two queries that ask for different parts', () => {
+      const cache = new InMemoryCache({ typePolicies });
+      cache.writeQuery({
+        query: HEALTH,
+        data: {
+          queueHealth: {
+            __typename: 'QueueHealth',
+            summary: { __typename: 'QueueSummary', pendingCount: 3, handledLast24h: 2 },
+            topReasons: [{ __typename: 'ReasonCount', reason: 'SPAM', count: 1 }],
+          },
+        },
+      });
+      cache.writeQuery({
+        query: PENDING_COUNT,
+        data: {
+          queueHealth: {
+            __typename: 'QueueHealth',
+            summary: { __typename: 'QueueSummary', pendingCount: 4 },
+          },
+        },
+      });
+
+      expect(cache.readQuery({ query: HEALTH })?.queueHealth).toMatchObject({
+        summary: { pendingCount: 4, handledLast24h: 2 },
+        topReasons: [{ reason: 'SPAM', count: 1 }],
+      });
+      expect(cache.readQuery({ query: PENDING_COUNT })?.queueHealth.summary.pendingCount).toBe(4);
+    });
+
+    it('replaces the list of reasons', () => {
+      const cache = new InMemoryCache({ typePolicies });
+      for (const reason of ['SPAM', 'OFF_TOPIC']) {
+        cache.writeQuery({
+          query: HEALTH,
+          data: {
+            queueHealth: {
+              __typename: 'QueueHealth',
+              summary: { __typename: 'QueueSummary', pendingCount: 3, handledLast24h: 2 },
+              topReasons: [{ __typename: 'ReasonCount', reason, count: 1 }],
+            },
+          },
+        });
+      }
+
+      expect(cache.readQuery({ query: HEALTH })?.queueHealth.topReasons).toEqual([
+        { __typename: 'ReasonCount', reason: 'OFF_TOPIC', count: 1 },
+      ]);
     });
   });
 });

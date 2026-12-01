@@ -10,7 +10,8 @@ const isCI = Boolean(process.env.CI);
 export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/global-setup.ts',
-  workers: isCI ? 1 : undefined,
+  // One test at a time, over all projects: the tests share one database, and each one resets it.
+  workers: 1,
   retries: isCI ? 1 : 0,
   // CI uploads the HTML report when a run fails (task 2.3). `open: 'never'` stops a local run
   // from blocking the terminal with the report server.
@@ -22,15 +23,20 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
+      // Also a test without a known tag: the tag check in e2e/fixtures.ts can only fail a test that
+      // runs somewhere.
+      grep: /@desktop|^(?!.*@(?:tablet|phone))/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
     },
     {
       name: 'tablet',
+      grep: /@tablet/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 768, height: 1024 }, hasTouch: true },
     },
     {
       // The Pixel 7 preset (mobile, touch) with its full screen height as the viewport.
       name: 'phone',
+      grep: /@phone/,
       use: { ...devices['Pixel 7'], viewport: { width: 412, height: 915 } },
     },
   ],

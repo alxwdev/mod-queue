@@ -3,6 +3,7 @@ import {
   type ApolloClient,
   CombinedGraphQLErrors,
   type ErrorLike,
+  type ObservableQuery,
 } from '@apollo/client';
 import { toErrorLike } from '@apollo/client/errors';
 import { useApolloClient } from '@apollo/client/react';
@@ -103,6 +104,17 @@ function updateQueue(
   if (payload.batchId !== OPTIMISTIC_BATCH_ID) evictQueueAggregates(cache);
 }
 
+/**
+ * Loads the count of the navigation badge again after every action and undo. By default, Apollo
+ * does not do it while a request for the count is in flight (its answer can be from before the
+ * action) and after one that failed.
+ */
+function refetchPendingCount(query: ObservableQuery) {
+  if (query.queryName !== 'QueuePendingCount') return;
+  // Not `refetch()`, which lets an older request answer later. The error link reports an error.
+  void query.reobserve({ fetchPolicy: 'network-only' });
+}
+
 // With the app's error policy ('none'), a mutation without data rejects; the type allows `undefined`
 // because a client can set another policy.
 function dataOf<T>(data: T | undefined): T {
@@ -124,6 +136,7 @@ async function sendCommand(
         variables: { input: { contentIds } },
         optimisticResponse: { approveContent: optimistic },
         update: (cache, result) => updateQueue(cache, result.data?.approveContent, snapshots),
+        onQueryUpdated: refetchPendingCount,
       });
       return dataOf(data).approveContent;
     }
@@ -133,6 +146,7 @@ async function sendCommand(
         variables: { input: toRemoveInput(contentIds, command.values) },
         optimisticResponse: { removeContent: optimistic },
         update: (cache, result) => updateQueue(cache, result.data?.removeContent, snapshots),
+        onQueryUpdated: refetchPendingCount,
       });
       return dataOf(data).removeContent;
     }
@@ -142,6 +156,7 @@ async function sendCommand(
         variables: { input: toBanInput(contentIds, command.values) },
         optimisticResponse: { banAuthor: optimistic },
         update: (cache, result) => updateQueue(cache, result.data?.banAuthor, snapshots),
+        onQueryUpdated: refetchPendingCount,
       });
       return dataOf(data).banAuthor;
     }
@@ -153,7 +168,7 @@ function optimisticUndo(entry: UndoEntry): UndoModerationMutation {
   const data = {
     undoModeration: {
       __typename: 'UndoPayload',
-      batchId: entry.batchId,
+      batchId: OPTIMISTIC_BATCH_ID,
       restored: entry.items.map((item) => ({ ...item, status: 'PENDING' as const })),
     },
   };
@@ -220,13 +235,12 @@ async function undoEntry(context: ModerationContext, entry: UndoEntry): Promise<
       optimisticResponse: optimisticUndo(entry),
       update: (cache, result) => {
         if (!result.data) return;
-        restoreToQueue(
-          cache,
-          context.queueVariables.current,
-          result.data.undoModeration.restored,
-          new Date(),
-        );
+        const { batchId, restored } = result.data.undoModeration;
+        restoreToQueue(cache, context.queueVariables.current, restored, new Date());
+        // The mod log can be on screen: the toast of an action stays open on the other screens.
+        if (batchId !== OPTIMISTIC_BATCH_ID) evictQueueAggregates(cache);
       },
+      onQueryUpdated: refetchPendingCount,
     });
     const restoredIds = dataOf(data).undoModeration.restored.map((item) => item.id);
     const verb = restoredIds.length === 1 ? 'is' : 'are';

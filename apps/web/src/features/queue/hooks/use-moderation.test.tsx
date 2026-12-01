@@ -5,12 +5,16 @@ import { act, renderHook, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { delay, graphql, HttpResponse, type RequestHandler } from 'msw';
 import { Providers } from '@/app/providers';
+import { MOD_LOG_QUERY } from '@/features/mod-log/mod-log.graphql';
 import { QUEUE_ITEM_FIELDS, QUEUE_QUERY } from '@/features/queue/graphql/queue.graphql';
 import {
   QUEUE_SEARCH_PARAMS_DEFAULTS,
   toQueueVariables,
 } from '@/features/queue/lib/queue-search-params';
+import { QUEUE_PENDING_COUNT_QUERY } from '@/features/queue-health/queue-health.graphql';
+import { buildModLogPage } from '@/test/fixtures/mod-log';
 import { buildQueuePage } from '@/test/fixtures/queue';
+import { buildQueuePendingCount } from '@/test/fixtures/queue-health';
 import { server } from '@/test/msw/server';
 import { useModeration } from './use-moderation';
 
@@ -446,6 +450,69 @@ describe('useModeration', () => {
 
     await finish(approved);
     expect(cache.readQuery({ query: QUEUE_HEALTH_QUERY })).toBeNull();
+  });
+
+  it.each<[string, (moderation: ReturnType<typeof useModeration>) => Promise<unknown>]>([
+    ['approve', (moderation) => moderation.approve(['content-00002'])],
+    ['remove', (moderation) => moderation.remove(['content-00002'], REMOVE)],
+    ['ban', (moderation) => moderation.ban(['content-00002'], BAN)],
+  ])(
+    '%s loads the pending count again while an older request for it is in flight',
+    async (_name, command) => {
+      let requests = 0;
+      serve(
+        api.query('QueuePendingCount', () => {
+          requests += 1;
+          // The first request gets no answer.
+          if (requests === 1) return new Promise<never>(() => {});
+          return HttpResponse.json({ data: { queueHealth: buildQueuePendingCount(119) } });
+        }),
+      );
+      const { result } = renderHook(
+        () => ({
+          moderation: useModeration({ queueVariables: variables }),
+          // As the badge of the navigation does it.
+          count: useQuery(QUEUE_PENDING_COUNT_QUERY, { context: { queryDeduplication: false } })
+            .data,
+        }),
+        { wrapper: Providers },
+      );
+      await waitFor(() => expect(requests).toBe(1));
+
+      await run(() => command(result.current.moderation));
+
+      await waitFor(() => expect(result.current.count?.queueHealth.summary.pendingCount).toBe(119));
+      expect(requests).toBe(2);
+    },
+  );
+
+  it('undo drops the cached queue health and mod log with the response, not before it', async () => {
+    serve();
+    const { result } = await renderLoaded();
+    const { cache } = result.current.client;
+    const modLog = { query: MOD_LOG_QUERY, variables: { first: 50, filter: {} } };
+    await run(() => result.current.moderation.approve(['content-00002']));
+    cache.writeQuery({
+      query: QUEUE_HEALTH_QUERY,
+      data: {
+        queueHealth: {
+          __typename: 'QueueHealth',
+          summary: { __typename: 'QueueSummary', pendingCount: 119 },
+        },
+      },
+    });
+    cache.writeQuery({ ...modLog, data: { modLog: buildModLogPage(50, { totalCount: 50 }) } });
+
+    const undone = await start(() => result.current.moderation.undoLast());
+    expect(cache.readQuery({ query: QUEUE_HEALTH_QUERY, optimistic: true })).not.toBeNull();
+    expect(cache.readQuery({ ...modLog, optimistic: true })).not.toBeNull();
+
+    await finish(undone);
+    expect(cache.readQuery({ query: QUEUE_HEALTH_QUERY })).toBeNull();
+    expect(cache.readQuery(modLog)).toBeNull();
+    // The restored item is in the list of the cache, so it stays.
+    expect(result.current.ids).toContain('content-00002');
+    expect(statusOf(result.current.client, 'content-00002')).toBe('PENDING');
   });
 
   it('undo puts the item back at its sorted position', async () => {

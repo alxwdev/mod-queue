@@ -65,5 +65,24 @@ export default defineConfig(
       ],
     },
   },
+  {
+    // The `test` of Playwright skips the data reset and the tag check of the fixtures. The rule of
+    // typescript-eslint: a second `no-restricted-imports` would replace the one above.
+    files: ['apps/web/e2e/**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              message: 'Import test and expect from ./fixtures.',
+              allowTypeImports: true,
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettierConfig,
 );
