@@ -1,7 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
+import { Dialog } from './dialog';
 import { RadioGroup, RadioGroupItem } from './radio-group';
+import { TooltipProvider } from './tooltip';
 
 function renderSortGroup(onValueChange?: (value: string) => void) {
   return render(
@@ -71,6 +73,51 @@ describe('RadioGroup', () => {
     expect(screen.getByRole('radio', { name: 'Newest first' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+  });
+
+  it('stays a tab stop when the item that had the focus goes away', async () => {
+    const user = userEvent.setup();
+    const ui = (values: string[]) => (
+      <>
+        <button type="button">Before</button>
+        <RadioGroup label="Sort">
+          {values.map((value) => (
+            <RadioGroupItem key={value} value={value} label={value} />
+          ))}
+        </RadioGroup>
+      </>
+    );
+    const { rerender } = render(ui(['oldest', 'newest']));
+    await user.tab();
+    await user.tab();
+    expect(screen.getByRole('radio', { name: 'oldest' })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+
+    rerender(ui(['newest']));
+    await user.tab();
+
+    expect(screen.getByRole('radio', { name: 'newest' })).toHaveFocus();
+  });
+
+  // Radix takes the group, not its focused item, for the first control of a focus scope.
+  it('is left backwards as the first control of a dialog', async () => {
+    const user = userEvent.setup();
+    render(
+      <Dialog title="Sort" defaultOpen>
+        <RadioGroup label="Order" defaultValue="oldest">
+          <RadioGroupItem value="oldest" label="Oldest first" />
+          <RadioGroupItem value="newest" label="Newest first" />
+        </RadioGroup>
+      </Dialog>,
+      { wrapper: TooltipProvider },
+    );
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Oldest first' })).toHaveFocus());
+
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('radio', { name: 'Oldest first' })).toHaveFocus();
   });
 
   it('has no axe violations', async () => {

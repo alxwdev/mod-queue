@@ -42,7 +42,7 @@ describe('ItemSheet', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('opens on tablet as a dialog with the focus on its title', async () => {
+  it('opens on tablet as a dialog with the focus on the preview, which still loads', async () => {
     const { user } = await renderScreen(TABLET_PX);
     const historyLength = window.history.length;
 
@@ -51,12 +51,26 @@ describe('ItemSheet', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Report details' });
     expect(window.location.search).toBe('?item=content-00003');
     expect(window.history.length).toBe(historyLength + 1);
-    expect(within(sheet).getByRole('heading', { name: 'Report details' })).toHaveFocus();
+    expect(within(sheet).getByRole('region', { name: 'Preview' })).toHaveFocus();
     expect(
       await within(sheet).findByRole('heading', { level: 2, name: 'Post 3' }),
     ).toBeInTheDocument();
     // No inline preview below desktop.
     expect(screen.queryByRole('heading', { name: 'No report selected' })).not.toBeInTheDocument();
+  });
+
+  it('opens with the focus on the heading of an item that has loaded before', async () => {
+    const { user, rerender } = await renderScreen(TABLET_PX);
+    await user.click(rowOf(3));
+    await screen.findByRole('heading', { level: 2, name: 'Post 3' });
+    await user.keyboard('{Escape}');
+    await afterHistoryMove('', rerender);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.click(rowOf(3));
+
+    await screen.findByRole('dialog', { name: 'Report details' });
+    expect(screen.getByRole('heading', { level: 2, name: 'Post 3' })).toHaveFocus();
   });
 
   it('closes with Esc by going back, and returns the focus to the row', async () => {

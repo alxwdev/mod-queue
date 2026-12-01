@@ -4,15 +4,16 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import { cn } from '@/lib/cn';
 import { IconButton } from './icon-button';
 
-/** The scrim behind a dialog or a sheet. */
+/** The scrim behind a dialog or a sheet, without its z-index (`z-dialog` or `z-overlay`). */
 export const overlayClassName =
-  'fixed inset-0 z-overlay bg-scrim motion-safe:data-[state=closed]:animate-fade-out motion-safe:data-[state=open]:animate-fade-in';
+  'fixed inset-0 bg-scrim motion-safe:data-[state=closed]:animate-fade-out motion-safe:data-[state=open]:animate-fade-in';
 
 /** A dialog box: the whole screen below `md`, a centred box of the chosen width from `md`. */
 export const dialogContentVariants = cva(
-  'fixed inset-0 z-overlay flex flex-col bg-surface-raised text-fg shadow-lg motion-safe:data-[state=closed]:animate-fade-out motion-safe:data-[state=open]:animate-fade-in md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[calc(100dvh-4rem)] md:w-[calc(100%-4rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg',
+  'fixed inset-0 z-dialog flex flex-col bg-surface-raised text-fg shadow-lg motion-safe:data-[state=closed]:animate-fade-out motion-safe:data-[state=open]:animate-fade-in md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[calc(100dvh-4rem)] md:w-[calc(100%-4rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg',
   {
     variants: { size: { sm: 'md:max-w-96', md: 'md:max-w-128', lg: 'md:max-w-160' } },
     defaultVariants: { size: 'md' },
@@ -70,7 +71,7 @@ export function Dialog({
     <DialogPrimitive.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       {trigger && <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>}
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className={overlayClassName} />
+        <DialogPrimitive.Overlay className={cn(overlayClassName, 'z-dialog')} />
         <DialogPrimitive.Content
           onKeyDown={onKeyDown}
           onCloseAutoFocus={onCloseAutoFocus}

@@ -21,6 +21,7 @@ describe('cn', () => {
   });
 
   it('merges the z-index tokens', () => {
-    expect(cn('z-sticky', 'z-overlay', 'z-dropdown', 'z-toast')).toBe('z-toast');
+    expect(cn('z-sticky', 'z-overlay', 'z-toast', 'z-dialog', 'z-dropdown')).toBe('z-dropdown');
+    expect(cn('z-dropdown', 'z-dialog')).toBe('z-dialog');
   });
 });

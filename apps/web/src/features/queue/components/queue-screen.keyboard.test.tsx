@@ -354,7 +354,7 @@ describe('QueueScreen keyboard', () => {
       ).toBeInTheDocument();
       expect(window.location.search).toBe('?item=content-00002');
       expect(window.history.length).toBe(historyLength);
-      expect(within(sheet).getByRole('heading', { name: 'Report details' })).toHaveFocus();
+      expect(within(sheet).getByRole('heading', { name: 'Comment by user_2' })).toHaveFocus();
 
       await user.keyboard('k');
 

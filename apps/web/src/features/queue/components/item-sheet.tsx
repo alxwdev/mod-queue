@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Sheet } from '@/components/ui/sheet';
 import { PreviewPane, type PreviewPaneHandle } from './preview-pane';
 
@@ -14,8 +14,8 @@ type ItemSheetProps = {
   onCloseAutoFocus: (event: Event) => void;
   /** The action bar in the preview footer; on phone it is the bottom bar of the sheet. */
   actions?: ReactNode;
-  /** The preview of the item that the sheet shows. */
-  previewRef?: Ref<PreviewPaneHandle>;
+  /** The preview of the item that the sheet shows; it gets the focus on open. */
+  previewRef: RefObject<PreviewPaneHandle | null>;
 };
 
 /** The preview of a queue item in a sheet, below desktop width. */
@@ -38,7 +38,12 @@ export function ItemSheet({
       side={side}
       // The preview scrolls itself and keeps its action bar at the bottom of the sheet.
       fillBody
-      focusTitleOnOpen
+      // The heading of the item, not the title of the sheet: NVDA says the title on open anyway
+      // (docs/accessibility.md).
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+        previewRef.current?.focus();
+      }}
       onCloseAutoFocus={onCloseAutoFocus}
       data-hotkeys-scope="queue"
     >

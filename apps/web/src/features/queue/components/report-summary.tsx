@@ -25,10 +25,12 @@ export function ReportSummary({ reportCount, reasonCounts, reports, now }: Repor
       <ul aria-label="Reports per reason" className="flex flex-wrap gap-2">
         {reasonCounts.map(({ reason, count }) => (
           <li key={reason}>
-            {/* gap-1: a flex box drops the space, which stays for screen readers. */}
-            <Badge className="gap-1">
-              {REPORT_REASON_LABELS[reason]}{' '}
-              <span className="font-semibold tabular-nums">{formatNumber(count)}</span>
+            <Badge>
+              {/* One item of the flex box, which drops the spaces between its items. */}
+              <span>
+                {REPORT_REASON_LABELS[reason]}{' '}
+                <span className="font-semibold tabular-nums">{formatNumber(count)}</span>
+              </span>
             </Badge>
           </li>
         ))}
@@ -37,8 +39,8 @@ export function ReportSummary({ reportCount, reasonCounts, reports, now }: Repor
         {reports.map((report) => (
           <li key={report.id} className="flex flex-col gap-1 py-2 text-sm">
             <p className="text-xs text-fg-muted">
-              <span className="font-medium text-fg">{REPORT_REASON_LABELS[report.reason]}</span>
-              <span aria-hidden="true"> · </span>
+              <span className="font-medium text-fg">{REPORT_REASON_LABELS[report.reason]}</span>{' '}
+              <span aria-hidden="true">·</span>{' '}
               <time dateTime={report.createdAt} className="tabular-nums">
                 {formatTimeAgo(report.createdAt, now)}
               </time>

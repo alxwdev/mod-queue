@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -89,8 +90,17 @@ function canMoveFocus() {
  * states, and the preview of the active item: inline on desktop, in a sheet on tablet and phone.
  */
 export function QueueScreen() {
-  const { items, totalCount, hasNextPage, isLoading, error, loadMoreError, loadMore, refetch } =
-    useQueue();
+  const {
+    items,
+    totalCount,
+    hasNextPage,
+    isLoading,
+    isRefreshing,
+    error,
+    loadMoreError,
+    loadMore,
+    refetch,
+  } = useQueue();
   const [params, setParams] = useQueueSearchParams();
   const layoutMode = useLayoutMode();
   // A link with `?item=` opens that item.
@@ -104,6 +114,8 @@ export function QueueScreen() {
   // Where the focus goes after the next render: the row of an item, or the empty-state heading
   // (`null`). An action sets it before its items leave the list.
   const pendingFocusRef = useRef<{ id: string | null } | null>(null);
+  // Whether an undo was sent with the focus on the empty-state heading.
+  const leavesEmptyStateRef = useRef(false);
   // The loaded ids of the last render: the response of an undo arrives later.
   const idsRef = useRef(ids);
   useEffect(() => {
@@ -260,8 +272,10 @@ export function QueueScreen() {
   /** `z`: undoes the last action; its first restored item becomes active and gets the focus. */
   function undo() {
     const focused = document.activeElement;
+    leavesEmptyStateRef.current = focused !== null && focused === emptyStateRef.current;
     // The promise never rejects; the hook shows the toasts.
     void moderation.undoLast().then((result) => {
+      leavesEmptyStateRef.current = false;
       if (!result?.ok) return;
       // The moderator moved the focus while the undo was on its way (j, a click): it stays there.
       if (document.activeElement !== focused && document.activeElement !== document.body) return;
@@ -392,17 +406,33 @@ export function QueueScreen() {
     if (canMoveFocus()) focusItem(pending.id);
   });
 
+  // An undo from the empty queue: its optimistic response takes the empty-state heading away, with
+  // the focus. The first row gets it in the same task, when the list has rendered its rows, so that
+  // NVDA does not read the document.
+  useLayoutEffect(() => {
+    const [firstId] = ids;
+    if (!leavesEmptyStateRef.current || firstId === undefined) return;
+    leavesEmptyStateRef.current = false;
+    queueMicrotask(() => {
+      if (document.activeElement !== document.body) return;
+      document.getElementById(`queue-row-${firstId}`)?.focus({ preventScroll: true });
+    });
+  }, [ids]);
+
   // The sheet shows another item (an action, an undo, j or k), and the preview mounts again. A focus
-  // inside the old preview is lost, and Radix gives it to the sheet itself: it goes to the heading of
-  // the new item. The title and Close of the sheet keep the focus.
-  const shownSheetItemRef = useRef(sheetItemId);
-  useEffect(() => {
-    if (shownSheetItemRef.current === sheetItemId) return;
-    shownSheetItemRef.current = sheetItemId;
+  // inside the old preview is lost: it goes to the heading of the new item, as a focus on the sheet
+  // itself does. Close keeps the focus. A layout effect, because after it Radix gives a lost focus to
+  // the sheet itself, and NVDA reads that.
+  const shownSheetItemRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const shownItem = shownSheetItemRef.current;
+    shownSheetItemRef.current = isSheetOpen ? sheetItemId : null;
+    // A sheet that opens focuses its preview itself.
+    if (shownItem === null || !isSheetOpen || shownItem === sheetItemId) return;
     const focused = document.activeElement;
     const isLost =
       focused === null || focused === document.body || focused.getAttribute('role') === 'dialog';
-    if (isSheetOpen && isLost) sheetPreviewRef.current?.focus();
+    if (isLost) sheetPreviewRef.current?.focus();
   }, [isSheetOpen, sheetItemId]);
 
   // Desktop: the URL names the active item, so a reload or a copied link opens it again. Below
@@ -426,16 +456,26 @@ export function QueueScreen() {
     setShownViewKey(viewKey);
     dispatch({ type: 'moveTo', position: 'first', ids });
   }
-  const showNewResults = useEffectEvent(() => {
-    listRef.current?.scrollToIndex(0);
-    announce(`Showing ${formatCount(totalCount, 'report')}`);
-  });
   const handledViewKey = useRef(shownViewKey);
+  const hasCountToAnnounceRef = useRef(false);
   useEffect(() => {
     if (handledViewKey.current === shownViewKey) return;
     handledViewKey.current = shownViewKey;
-    showNewResults();
+    hasCountToAnnounceRef.current = true;
+    listRef.current?.scrollToIndex(0);
   }, [shownViewKey]);
+
+  // The count of a list from the cache can be out of date: an undo raises only the count of the list
+  // on screen. So the count is announced when the server has answered.
+  const announceCount = useEffectEvent(() =>
+    announce(`Showing ${formatCount(totalCount, 'report')}`),
+  );
+  const isCountFresh = !isRefreshing && error === undefined;
+  useEffect(() => {
+    if (!hasCountToAnnounceRef.current || !isCountFresh) return;
+    hasCountToAnnounceRef.current = false;
+    announceCount();
+  }, [shownViewKey, isCountFresh]);
 
   function renderResults() {
     if (error) {

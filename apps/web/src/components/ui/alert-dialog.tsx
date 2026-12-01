@@ -47,7 +47,7 @@ export function AlertDialog({
     <AlertDialogPrimitive.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       {trigger && <AlertDialogPrimitive.Trigger asChild>{trigger}</AlertDialogPrimitive.Trigger>}
       <AlertDialogPrimitive.Portal>
-        <AlertDialogPrimitive.Overlay className={overlayClassName} />
+        <AlertDialogPrimitive.Overlay className={cn(overlayClassName, 'z-dialog')} />
         <AlertDialogPrimitive.Content
           onCloseAutoFocus={onCloseAutoFocus}
           className={dialogContentVariants({ size })}

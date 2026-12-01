@@ -47,6 +47,8 @@ export function useQueue() {
     hasNextPage,
     isLoading: loading && !queue,
     isFetchingMore: networkStatus === NetworkStatus.fetchMore,
+    // The server has not answered yet: what shows, if anything, is from the cache.
+    isRefreshing: loading && networkStatus !== NetworkStatus.fetchMore,
     error,
     loadMoreError:
       loadMoreFailure?.variablesKey === variablesKey ? loadMoreFailure.error : undefined,

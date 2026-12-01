@@ -48,6 +48,21 @@ function serveQueue(size: number, { spamSize = size }: { spamSize?: number } = {
   );
 }
 
+/** Holds the requests of an operation until `release()`; other requests pass. */
+function holdNext(operation: string) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  // A resolver that returns nothing passes the request on to the handlers below it.
+  server.use(
+    api.operation(async ({ operationName }) => {
+      if (operationName === operation) await held;
+    }),
+  );
+  return { release };
+}
+
 /** Renders the queue screen and waits for the size of the queue in the toolbar. */
 async function renderScreen({
   route = '/queue',
@@ -300,6 +315,26 @@ describe('QueueScreen focus rules', () => {
     });
   });
 
+  it('an undo from the empty queue focuses the row before the response', async () => {
+    serveQueue(1);
+    const { user } = await renderScreen({ size: '1 report' });
+    await user.keyboard('k');
+    await expectFocusOnRow(1);
+    await user.keyboard('a');
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Queue is clear' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    await findToast('Approved');
+    const { release } = holdNext('UndoModeration');
+
+    await user.keyboard('z');
+
+    await expectFocusOnRow(1);
+    release();
+    await findToast('Undone');
+    await settle();
+    expect(rowOf(1)).toHaveFocus();
+  });
+
   it('a failed action leaves the focus on the item that it went to', async () => {
     server.use(api.mutation('ApproveContent', () => HttpResponse.json(serverError)));
     const { user } = await renderScreen();
@@ -332,6 +367,58 @@ describe('QueueScreen focus rules', () => {
       await settle();
       expect(liveRegionsWith('Showing 42 reports')).toHaveLength(1);
       expect(spam).toHaveFocus();
+    });
+
+    // An undo puts the item back only into the list on screen, so the cached list without filters
+    // still counts one report less until its refetch returns.
+    it('announces the count of the server, not of the cached list after an undo', async () => {
+      serveQueue(120, { spamSize: 42 });
+      const { user, rerender } = await renderScreen();
+      await user.click(screen.getByRole('button', { name: 'Reason' }));
+      await user.click(screen.getByRole('menuitemcheckbox', { name: 'Spam' }));
+      rerender();
+      await waitFor(() => expect(liveRegionsWith('Showing 42 reports')).toHaveLength(1));
+      await user.keyboard('{Escape}');
+      await user.keyboard('a');
+      await findToast('Approved');
+      await user.keyboard('z');
+      await findToast('Undone');
+      const { release } = holdNext('Queue');
+
+      await user.click(screen.getByRole('button', { name: 'Clear all' }));
+      rerender();
+
+      // The cached list shows at once, but its count is not announced before the answer.
+      await screen.findByText('119 reports', { selector: 'p' });
+      await settle();
+      expect(liveRegionsWith('Showing 119 reports')).toHaveLength(0);
+
+      release();
+      await waitFor(() => expect(liveRegionsWith('Showing 120 reports')).toHaveLength(1));
+      await settle();
+      expect(liveRegionsWith('Showing')).toHaveLength(1);
+    });
+
+    it('announces no count when the refresh of a cached list fails, and the count after Retry', async () => {
+      serveQueue(120, { spamSize: 42 });
+      const { user, rerender } = await renderScreen();
+      await user.click(screen.getByRole('button', { name: 'Reason' }));
+      await user.click(screen.getByRole('menuitemcheckbox', { name: 'Spam' }));
+      rerender();
+      await waitFor(() => expect(liveRegionsWith('Showing 42 reports')).toHaveLength(1));
+      await user.keyboard('{Escape}');
+      server.use(api.query('Queue', () => HttpResponse.json(serverError), { once: true }));
+
+      await user.click(screen.getByRole('button', { name: 'Clear all' }));
+      rerender();
+
+      await screen.findByRole('heading', { name: "Couldn't load the queue" });
+      await settle();
+      expect(liveRegionsWith('Showing 120 reports')).toHaveLength(0);
+      expect(liveRegionsWith('Showing 0 reports')).toHaveLength(0);
+
+      await user.click(screen.getByRole('button', { name: 'Retry' }));
+      await waitFor(() => expect(liveRegionsWith('Showing 120 reports')).toHaveLength(1));
     });
 
     it('Clear filters of the empty state moves the focus to the Reason menu', async () => {

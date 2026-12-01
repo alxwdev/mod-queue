@@ -12,6 +12,7 @@ import {
 } from '@modqueue/shared';
 import { type KeyboardEvent, type RefObject, useEffect, useId, useRef } from 'react';
 import { type Control, Controller, useController, useForm, useWatch } from 'react-hook-form';
+import { useAnnounce } from '@/components/feedback/announcer';
 import { ErrorState } from '@/components/feedback/error-state';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -21,6 +22,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { VisuallyHidden } from '@/components/ui/visually-hidden';
 import { REMOVAL_REASONS_QUERY } from '@/features/removal-reasons/removal-reasons.graphql';
 import type { QueueItemFieldsFragment, RemovalReasonFieldsFragment } from '@/gql/graphql';
 import { formatCount, formatNumber } from '@/lib/format/number';
@@ -147,14 +149,18 @@ type ModerationFormProps = {
   onSubmit: (values: ModerationFormValues) => void;
 };
 
+// The fields that can be invalid, in the order of the form.
+const FIELDS = ['removalReasonId', 'confirmPermanent', 'messageToUser'] as const;
+
 // The fields are Controllers, not `register()` calls: RHF focuses the first invalid field in the
 // order of registration, and Controllers register in the order of the JSX.
 function ModerationForm({ id, formRef, mode, targets, reasons, onSubmit }: ModerationFormProps) {
-  const { control, handleSubmit, resetField, setFocus, formState } = useForm<ModerationFormValues>({
-    resolver: zodResolver(moderationFormSchema),
-    defaultValues: formDefaults(mode),
-    mode: 'onTouched',
-  });
+  const { control, handleSubmit, resetField, setFocus, getFieldState, formState } =
+    useForm<ModerationFormValues>({
+      resolver: zodResolver(moderationFormSchema),
+      defaultValues: formDefaults(mode),
+      mode: 'onTouched',
+    });
   const [removalReasonId, notifyUser, message = '', duration] = useWatch({
     control,
     name: ['removalReasonId', 'notifyUser', 'messageToUser', 'duration'],
@@ -162,13 +168,28 @@ function ModerationForm({ id, formRef, mode, targets, reasons, onSubmit }: Moder
   // Read in the render: RHF tracks only the parts of the form state that a render reads.
   const isMessageEdited = formState.dirtyFields.messageToUser === true;
   const reasonErrorId = useId();
-  const counterId = useId();
+  const limitId = useId();
+  const announce = useAnnounce();
 
   useEffect(() => {
     // The reasons came after the dialog had opened, so its focus is on Close.
     const dialog = formRef.current?.closest('[role="dialog"]');
     if (dialog?.contains(document.activeElement)) setFocus('removalReasonId');
   }, [formRef, setFocus]);
+
+  function announceError() {
+    const focused = document.activeElement;
+    const invalid = FIELDS.map((name) => getFieldState(name).error).find(
+      (error) => error !== undefined,
+    );
+    // RHF focuses the first invalid field after this call, and screen readers read its error then.
+    // When the focus is there already, nothing is read.
+    setTimeout(() => {
+      if (invalid?.message !== undefined && document.activeElement === focused) {
+        announce(invalid.message, 'assertive');
+      }
+    });
+  }
 
   function fillMessage(reasonId: string) {
     const reason = reasons.find((each) => each.id === reasonId);
@@ -194,7 +215,7 @@ function ModerationForm({ id, formRef, mode, targets, reasons, onSubmit }: Moder
       ref={formRef}
       id={id}
       noValidate
-      onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+      onSubmit={(event) => void handleSubmit(onSubmit, announceError)(event)}
       className="flex flex-col gap-5"
     >
       <Controller
@@ -252,9 +273,13 @@ function ModerationForm({ id, formRef, mode, targets, reasons, onSubmit }: Moder
             render={({ field, fieldState: { error } }) => (
               <div className="flex flex-col gap-1">
                 <Field label="Message" error={error?.message}>
-                  <Textarea rows={5} aria-describedby={counterId} {...field} />
+                  <Textarea rows={5} aria-describedby={limitId} {...field} />
                 </Field>
-                <p id={counterId} className="text-right text-xs text-fg-muted tabular-nums">
+                {/* The limit, not the counter: NVDA reads a description each time it changes. */}
+                <VisuallyHidden id={limitId}>
+                  Up to {formatNumber(MAX_MESSAGE_LENGTH)} characters
+                </VisuallyHidden>
+                <p className="text-right text-xs text-fg-muted tabular-nums">
                   {/* Trimmed, as the schema counts. */}
                   {formatNumber(message.trim().length)} of {formatNumber(MAX_MESSAGE_LENGTH)}{' '}
                   characters

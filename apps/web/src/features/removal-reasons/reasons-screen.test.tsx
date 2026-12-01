@@ -310,6 +310,17 @@ describe('ReasonsScreen', () => {
       expect(messageBox()).toHaveValue('');
     });
 
+    it('tabs through the fields in their order on screen and ends on the submit button', async () => {
+      const { user } = await renderScreen();
+      await openNew(user);
+      await waitFor(() => expect(titleBox()).toHaveFocus());
+
+      await user.tab();
+      expect(messageBox()).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Create reason' })).toHaveFocus();
+    });
+
     it('lists the placeholders, also as the description of the message', async () => {
       const { user } = await renderScreen();
       await openNew(user);

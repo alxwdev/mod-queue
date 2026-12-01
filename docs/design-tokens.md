@@ -66,9 +66,10 @@ values; the dark theme (backlog item N2) will give them other values under `[dat
 | `--duration-fast`    | `duration-fast`, `transition`  | 120ms; 0ms under `prefers-reduced-motion`    | Hover, focus, pressed                       |
 | `--duration-base`    | `duration-base`                | 200ms; 0ms under `prefers-reduced-motion`    | Dialogs, sheets, toasts (with `ease-out`)   |
 | `--z-index-sticky`   | `z-sticky`                     | 10                                           | Sticky bars                                 |
-| `--z-index-overlay`  | `z-overlay`                    | 20                                           | Dialogs and sheets with their scrim         |
-| `--z-index-dropdown` | `z-dropdown`                   | 30                                           | Menus and tooltips                          |
-| `--z-index-toast`    | `z-toast`                      | 40                                           | Toasts                                      |
+| `--z-index-overlay`  | `z-overlay`                    | 20                                           | Sheets with their scrim                     |
+| `--z-index-toast`    | `z-toast`                      | 30                                           | Toasts                                      |
+| `--z-index-dialog`   | `z-dialog`                     | 40                                           | Dialogs with their scrim                    |
+| `--z-index-dropdown` | `z-dropdown`                   | 50                                           | Menus and tooltips                          |
 
 The text sizes are in rem, so they follow the browser font size; the px values apply at the
 default 16 px. The transition utilities without a duration (`transition`, `transition-colors`) use

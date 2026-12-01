@@ -12,6 +12,9 @@ const api = graphql.link('/api/graphql');
 
 const SPAM_TEMPLATE = 'Hi {{username}}, your content in {{community}} was removed: {{reason}}.';
 
+// Longer than the timeouts in which RHF moves the focus and the announcer writes its text.
+const SETTLE_MS = 100;
+
 const threeItems = buildQueuePage(3).edges.map((edge) => edge.node);
 
 type DialogProps = React.ComponentProps<typeof ModerationDialog>;
@@ -70,6 +73,13 @@ function confirmCheckbox() {
 
 function preview() {
   return screen.getByRole('region', { name: 'Message preview' });
+}
+
+/** The alerts of the announcer that have the text `text`. */
+function alertsWith(text: string) {
+  return screen
+    .queryAllByRole('alert', { hidden: true })
+    .filter((region) => region.textContent === text);
 }
 
 /** Replaces the message. `paste` takes the braces as they are; `type` reads them as keys. */
@@ -176,16 +186,81 @@ describe('ModerationDialog', () => {
       expect(messageBox()).toHaveValue('My own words.');
     });
 
-    it('counts the characters of the message in its description, which is not a live region', async () => {
+    // NVDA reads a description that changes, so the counter is not a part of it.
+    it('counts the characters of the message, and describes it only by the limit', async () => {
       const { user } = await renderDialog();
-      expect(messageBox()).toHaveAccessibleDescription('0 of 1,000 characters');
+      expect(screen.getByText('0 of 1,000 characters')).toBeInTheDocument();
+      expect(messageBox()).toHaveAccessibleDescription('Up to 1,000 characters');
 
       await setMessage(user, '  Ten chars. ');
 
-      expect(messageBox()).toHaveAccessibleDescription('10 of 1,000 characters');
       const counter = screen.getByText('10 of 1,000 characters');
       expect(counter).not.toHaveAttribute('aria-live');
       expect(counter).not.toHaveAttribute('role');
+      expect(messageBox()).toHaveAccessibleDescription('Up to 1,000 characters');
+    });
+  });
+
+  // The fields in the order of the screen (task 9.2), then the submit button of the footer.
+  describe('tab order', () => {
+    it('goes through the fields of a removal and ends on the submit button', async () => {
+      const { user } = await renderDialog();
+      await waitFor(() => expect(radio('Spam')).toHaveFocus());
+
+      await user.tab();
+      expect(notifySwitch()).toHaveFocus();
+      await user.tab();
+      expect(messageBox()).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Remove 1 item' })).toHaveFocus();
+    });
+
+    it('goes through the fields of a permanent ban and ends on the submit button', async () => {
+      const { user } = await renderDialog({ mode: 'ban' });
+      await user.click(radio('Permanent'));
+      act(() => radio('Spam').focus());
+
+      await user.tab();
+      expect(radio('Permanent')).toHaveFocus();
+      await user.tab();
+      expect(confirmCheckbox()).toHaveFocus();
+      await user.tab();
+      expect(notifySwitch()).toHaveFocus();
+      await user.tab();
+      expect(messageBox()).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Ban user_1' })).toHaveFocus();
+    });
+
+    it('goes back through the fields, and from the first one to Close and submit', async () => {
+      const { user } = await renderDialog({ mode: 'ban' });
+      await waitFor(() => expect(radio('Spam')).toHaveFocus());
+
+      await user.tab({ shift: true });
+      expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(screen.getByRole('button', { name: 'Ban user_1' })).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(messageBox()).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(notifySwitch()).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(radio('1 day')).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(radio('Spam')).toHaveFocus();
+    });
+
+    it('leaves out the fields that are not on screen', async () => {
+      const { user } = await renderDialog({ mode: 'ban' });
+      await user.click(notifySwitch());
+      act(() => radio('Spam').focus());
+
+      await user.tab();
+      expect(radio('1 day')).toHaveFocus();
+      await user.tab();
+      expect(notifySwitch()).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Ban user_1' })).toHaveFocus();
     });
   });
 
@@ -361,6 +436,44 @@ describe('ModerationDialog', () => {
       expect(
         await screen.findByText('Enter a message of at least 10 characters.'),
       ).toBeInTheDocument();
+    });
+
+    // The focus does not move then, so a screen reader says nothing by itself.
+    it('announces the error on submit when the focus is at the invalid field already', async () => {
+      const { user } = await renderDialog();
+      await waitFor(() => expect(radio('Spam')).toHaveFocus());
+
+      await user.keyboard('{Control>}{Enter}{/Control}');
+
+      await waitFor(() => expect(alertsWith('Choose a reason')).toHaveLength(1));
+      expect(radio('Spam')).toHaveFocus();
+    });
+
+    it('announces the error again on the next submit', async () => {
+      const { user } = await renderDialog();
+      await user.click(radio('Spam'));
+      await setMessage(user, 'Short');
+      await user.keyboard('{Control>}{Enter}{/Control}');
+      const text = 'Enter a message of at least 10 characters.';
+      await waitFor(() => expect(alertsWith(text)).toHaveLength(1));
+      const [firstAlert] = alertsWith(text);
+
+      await user.keyboard('{Control>}{Enter}{/Control}');
+
+      await waitFor(() => expect(alertsWith(text)).not.toContain(firstAlert));
+      expect(alertsWith(text)).toHaveLength(1);
+    });
+
+    it('announces no error on submit when the focus moves to the invalid field', async () => {
+      const { user } = await renderDialog();
+      await setMessage(user, 'A long enough message.');
+
+      await user.keyboard('{Control>}{Enter}{/Control}');
+
+      await screen.findByText('Choose a reason');
+      await waitFor(() => expect(radio('Spam')).toHaveFocus());
+      await act(() => delay(SETTLE_MS));
+      expect(alertsWith('Choose a reason')).toHaveLength(0);
     });
 
     it('shows no error at the reasons before the form is sent', async () => {
