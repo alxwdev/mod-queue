@@ -52,7 +52,11 @@ export const test = base.extend<Fixtures>({
 
 /** Checks the page against the WCAG 2.2 A and AA rules of axe, with its `target-size` rule. */
 export async function expectNoA11yViolations(page: Page): Promise<void> {
+  // While a dialog fades in, axe finds contrast violations that are not there after the 200 ms. With
+  // reduced motion nothing fades, also what opens or closes during the check.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  await page.emulateMedia({ reducedMotion: null });
   expect(results.violations).toEqual([]);
 }
 

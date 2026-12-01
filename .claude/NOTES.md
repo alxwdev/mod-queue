@@ -71,6 +71,10 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - Do not build an accessible name with `aria-label` on a link or button that shows other text: axe 4.14 in a browser reports `label-content-name-mismatch` (WCAG 2.5.3), also when only the punctuation and a space differ; `jest-axe` does not see it. From several visible and hidden parts, Chrome puts a space between them ("Queue , 10,512 pending"). Use one hidden text with the whole name, and `aria-hidden` on the visible parts (`QueueLabel` in `main-nav.tsx`). (from 10.3)
 - A test that renders `AppShell` or `MainNav` sends `QueuePendingCount`: the default MSW handler serves 10,512 (`buildQueuePendingCount()`), and the link of the queue is then named "Queue, 10,512 pending". (from 10.3)
 - An E2E spec imports `test` and `expect` from `./fixtures` (ESLint forbids `@playwright/test`, except `import type`) and has one tag per project, yes or no (`test.describe('…', { tag: ['@desktop', '@tablet', '@no-phone'] }, …)`), or `projectTags` fails the test. Every test starts from the fresh `e2e` preset; do not pass `--workers`, because all tests share one database. (from 10.4)
+- `expectNoA11yViolations` turns reduced motion on for the axe check, so a spec needs no wait for the fade of a dialog or a toast. (from 10.5)
+- In Playwright, `getByRole(…, { name, includeHidden: true })` also takes the hidden parts into the name: the queue link is then not "Queue, 500 pending". Find its hidden text with `getByText('Queue, 500 pending', { exact: true })`. (from 10.5)
+- In Playwright, Radix selects a radio button a moment after the arrow key, and only while the key is down: `keyboard.down`, `expect(radio).toBeChecked()`, `keyboard.up` (`arrowToRadio` in `triage-keyboard.spec.ts`). (from 10.5)
+- `expect.poll` waits up to 1 s between its tries, as long as a toast announcement lasts: give it `{ intervals: [50] }` (`expectSpoken` in `triage-keyboard.spec.ts`). (from 10.5)
 
 ## 2.4
 
@@ -313,6 +317,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 ## 11.1
 
 - `phone.spec.ts` checks that every interactive element is ≥ 24×24 px: the `Switch` of the UI kit is 36×20 px ("Show archived" on `/reasons`, the remove and ban dialog, the settings). axe `target-size` passes on `/reasons`. Decide with the owner: a larger hit area in `switch.tsx`, or an exception in the check (the label toggles the switch too). (from 9.3)
+- `tablet.spec.ts`: the keyboard in the item sheet (`Enter`, `j`, `k`, `a`, `z`, `r`, `b`, `Esc`) is in `triage-keyboard.spec.ts`; this spec is about touch. The heading of the open item is the level 2 heading in the region "Preview" of the dialog "Report details". While a toast is open, the first `Esc` closes the toast: close the sheet before the first action, or wait until the toast is gone. (from 10.5)
 
 ## 11.2
 
