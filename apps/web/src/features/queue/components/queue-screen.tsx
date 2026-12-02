@@ -9,6 +9,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -307,6 +308,20 @@ export function QueueScreen() {
     [dispatch],
   );
 
+  // The same element while the ids and the selection stay, so the memoized toolbar skips `j` and `k`.
+  const selectAll = useMemo(
+    () => (
+      <SelectAllCheckbox
+        ref={selectAllRef}
+        ids={ids}
+        selectedIds={selectedIds}
+        disabled={ids.length === 0}
+        onToggle={() => changeSelection({ type: 'selectAll', ids, limit: MAX_BULK_IDS })}
+      />
+    ),
+    [ids, selectedIds, changeSelection],
+  );
+
   function clearSelection() {
     changeSelection({ type: 'clearSelection' });
     // The bulk bar and its Clear button go away: the focus stays in the toolbar row.
@@ -526,15 +541,7 @@ export function QueueScreen() {
         ref={toolbarRef}
         totalCount={error ? undefined : totalCount}
         isLoading={isLoading}
-        selectAll={
-          <SelectAllCheckbox
-            ref={selectAllRef}
-            ids={ids}
-            selectedIds={selectedIds}
-            disabled={ids.length === 0}
-            onToggle={() => changeSelection({ type: 'selectAll', ids, limit: MAX_BULK_IDS })}
-          />
-        }
+        selectAll={selectAll}
         bulkBar={
           selectedIds.size > 0 ? (
             <BulkBar
