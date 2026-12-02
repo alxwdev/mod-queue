@@ -1,5 +1,5 @@
 import { useQuery } from '@apollo/client/react';
-import { type ReactNode, type Ref, useImperativeHandle, useMemo, useRef } from 'react';
+import { memo, type ReactNode, type Ref, useImperativeHandle, useMemo, useRef } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { QUEUE_META_QUERY } from '@/features/queue/graphql/queue.graphql';
 import { useQueueSearchParams } from '@/features/queue/hooks/use-queue-search-params';
@@ -28,8 +28,10 @@ type QueueToolbarProps = {
 /**
  * The size of the queue, the filter and sort controls, and a chip for each filter that is on.
  * While items are selected, the bulk bar takes the place of the size and the controls.
+ * `memo`: `j` and `k` change only the active item, and the filter menus are most of the components
+ * of the screen.
  */
-export function QueueToolbar({
+export const QueueToolbar = memo(function QueueToolbar({
   totalCount,
   isLoading,
   selectAll,
@@ -97,4 +99,4 @@ export function QueueToolbar({
       />
     </div>
   );
-}
+});

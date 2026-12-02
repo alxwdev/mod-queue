@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { HOUR_COUNT, DAY_COUNT, fixtureDay, fixtureHour } from '@/test/fixtures/queue-health';
@@ -67,6 +67,26 @@ describe('ReportsPerHourChart', () => {
 
     expect(await screen.findByText('Hour 1')).toBeInTheDocument();
     expect(screen.getByText('101')).toBeInTheDocument();
+  });
+
+  // NVDA read the status twice when its two lines changed one after the other, the first time with
+  // the name of the point before (11.5).
+  it('says the value and the name of a point in one change of its status', async () => {
+    renderWithProviders(<ReportsPerHourChart title="Reports per hour" points={HOURS} />);
+    const user = userEvent.setup();
+    await user.tab();
+    await user.keyboard('{ArrowRight}');
+    const status = await screen.findByText('101, Hour 1');
+    expect(status).toHaveAttribute('role', 'status');
+    const changes: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => changes.push(...records));
+    observer.observe(status, { subtree: true, childList: true, characterData: true });
+
+    await user.keyboard('{ArrowRight}');
+
+    await waitFor(() => expect(status).toHaveTextContent('102, Hour 2'));
+    observer.disconnect();
+    expect(changes).toHaveLength(1);
   });
 });
 

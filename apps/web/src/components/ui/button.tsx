@@ -10,10 +10,13 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-accent text-accent-fg hover:bg-accent-hover active:bg-accent-hover',
+        // Forced colors drop the background: a border keeps the edge of the button.
+        primary:
+          'bg-accent text-accent-fg hover:bg-accent-hover active:bg-accent-hover forced-colors:border',
         secondary: 'border border-line-strong bg-surface text-fg hover:bg-canvas active:bg-canvas',
         ghost: 'text-fg-muted hover:bg-canvas hover:text-fg active:bg-canvas',
-        danger: 'bg-danger text-danger-fg hover:bg-danger-hover active:bg-danger-hover',
+        danger:
+          'bg-danger text-danger-fg hover:bg-danger-hover active:bg-danger-hover forced-colors:border',
       },
       size: {
         sm: 'h-8 px-3',

@@ -1,0 +1,71 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "pnpm --filter @modqueue/web start",
+      "url": [
+        "http://localhost:3000/queue",
+        "http://localhost:3000/log",
+        "http://localhost:3000/health",
+        "http://localhost:3000/reasons"
+      ],
+      "numberOfRuns": 3,
+      "settings": {
+        "preset": "desktop"
+      }
+    },
+    "assert": {
+      "assertMatrix": [
+        {
+          "matchingUrlPattern": ".*",
+          "assertions": {
+            "categories:performance": [
+              "error",
+              { "minScore": 0.95, "aggregationMethod": "median-run" }
+            ],
+            "categories:accessibility": [
+              "error",
+              { "minScore": 0.95, "aggregationMethod": "median-run" }
+            ],
+            "categories:best-practices": [
+              "error",
+              { "minScore": 0.95, "aggregationMethod": "median-run" }
+            ],
+            "largest-contentful-paint": [
+              "error",
+              { "maxNumericValue": 2500, "aggregationMethod": "median-run" }
+            ],
+            "cumulative-layout-shift": [
+              "error",
+              { "maxNumericValue": 0.1, "aggregationMethod": "median-run" }
+            ],
+            "total-blocking-time": [
+              "warn",
+              { "maxNumericValue": 200, "aggregationMethod": "median-run" }
+            ]
+          }
+        },
+        {
+          "matchingUrlPattern": "/(queue|log|reasons)$",
+          "assertions": {
+            "resource-summary:script:size": [
+              "error",
+              { "maxNumericValue": 491520, "aggregationMethod": "median-run" }
+            ]
+          }
+        },
+        {
+          "matchingUrlPattern": "/health$",
+          "assertions": {
+            "resource-summary:script:size": [
+              "error",
+              { "maxNumericValue": 634880, "aggregationMethod": "median-run" }
+            ]
+          }
+        }
+      ]
+    },
+    "upload": {
+      "target": "temporary-public-storage"
+    }
+  }
+}

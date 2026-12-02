@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test as base, type Page } from '@playwright/test';
+import { type BrowserContext, expect, test as base, type Page } from '@playwright/test';
 
 export { expect };
 
@@ -13,6 +13,8 @@ const PROJECTS = ['desktop', 'tablet', 'phone'];
 interface Fixtures {
   /** Makes the browser act as `username` from the next request on. */
   asModerator: (username: string) => Promise<void>;
+  /** Opens a page in a browser context of its own that acts as `username`: a second moderator. */
+  pageAs: (username: string) => Promise<Page>;
   /** Fails a test that has not one tag per project: `@tablet` (runs there) or `@no-tablet`. */
   projectTags: void;
   /** Gives each test the fresh data of the `e2e` preset. */
@@ -37,6 +39,18 @@ export const test = base.extend<Fixtures>({
     await provide((username) =>
       context.addCookies([{ name: MODERATOR_COOKIE, value: username, url: baseURL }]),
     );
+  },
+
+  pageAs: async ({ baseURL, browser }, provide) => {
+    const contexts: BrowserContext[] = [];
+    await provide(async (username) => {
+      // It gets the options of the project, as the context of `page` does.
+      const context = await browser.newContext();
+      contexts.push(context);
+      await context.addCookies([{ name: MODERATOR_COOKIE, value: username, url: baseURL }]);
+      return context.newPage();
+    });
+    await Promise.all(contexts.map((context) => context.close()));
   },
 
   // Also for tests that only read: they count on the numbers of the preset, and a test before them

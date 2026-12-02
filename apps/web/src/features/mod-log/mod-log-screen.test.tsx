@@ -134,6 +134,14 @@ function moderatorSelect() {
   return screen.getByRole('combobox', { name: 'Moderator' });
 }
 
+/** The live regions (status and alert) whose text has `text`. */
+function liveRegionsWith(text: string) {
+  return [
+    ...screen.queryAllByRole('status', { hidden: true }),
+    ...screen.queryAllByRole('alert', { hidden: true }),
+  ].filter((region) => region.textContent.includes(text));
+}
+
 function moreButton() {
   return screen.getByRole('button', { name: /^Load \d+ more/ });
 }
@@ -189,6 +197,8 @@ describe('ModLogScreen: the actions', () => {
     expect(time).toHaveAttribute('datetime', createdAt);
     expect(within(time).getByText('2 h ago')).toBeInTheDocument();
     expect(within(time).getByText(formatDateTime(createdAt))).toBeInTheDocument();
+    // NVDA ran two blocks together ("2 h agoDec 1") when it read the table region (11.5).
+    expect(time.innerHTML).toContain('2 h ago</span><br>');
     expect(cells.Moderator).toHaveTextContent('mod_birch');
     expect(cells.Action).toHaveTextContent('Removed');
     expect(within(cells.Content!).getByText('Post')).toBeInTheDocument();
@@ -718,6 +728,22 @@ describe('ModLogScreen: more actions', () => {
     expect(end).toHaveFocus();
     expect(rows()).toHaveLength(120);
     expect(screen.queryByRole('button', { name: /^Load/ })).not.toBeInTheDocument();
+  });
+
+  // NVDA does not read the new name of the focused button (11.5).
+  it('announces the shown actions after a page that leaves more, but not after the last page', async () => {
+    const { user } = await renderScreen();
+
+    await user.click(screen.getByRole('button', { name: 'Load 50 more · 70 left' }));
+
+    const next = await screen.findByRole('button', { name: 'Load 20 more · 20 left' });
+    await waitFor(() => expect(liveRegionsWith('Showing 100 of 120 actions')).toHaveLength(1));
+
+    await user.click(next);
+
+    // The end line gets the focus, so screen readers read it.
+    expect(await screen.findByText('All 120 actions are shown.')).toHaveFocus();
+    expect(liveRegionsWith('Showing 120')).toHaveLength(0);
   });
 
   it('writes a large number of actions with separators', async () => {

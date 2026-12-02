@@ -2,7 +2,8 @@
 
 import { useQuery } from '@apollo/client/react';
 import { getCoreRowModel, useReactTable } from '@tanstack/react-table';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useAnnounce } from '@/components/feedback/announcer';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { Button } from '@/components/ui/button';
@@ -45,6 +46,9 @@ export function ModLogScreen() {
   const endRef = useRef<HTMLParagraphElement>(null);
   // Whether the moderator asked for the page that can take the button away, with the focus.
   const askedForMoreRef = useRef(false);
+  // The number of actions on screen when the moderator asked for the next page.
+  const shownBeforeRef = useRef<number | null>(null);
+  const announce = useAnnounce();
 
   useLayoutEffect(() => {
     if (hasNextPage || !askedForMoreRef.current) return;
@@ -53,8 +57,20 @@ export function ModLogScreen() {
     if (document.activeElement === document.body) endRef.current?.focus({ preventScroll: true });
   }, [hasNextPage]);
 
+  useEffect(() => {
+    const shownBefore = shownBeforeRef.current;
+    if (shownBefore === null || actions.length <= shownBefore) return;
+    shownBeforeRef.current = null;
+    // The button keeps the focus, and NVDA does not read its new name. After the last page, the
+    // end line gets the focus and is read instead.
+    if (hasNextPage && totalCount !== undefined) {
+      announce(`Showing ${formatNumber(actions.length)} of ${formatCount(totalCount, 'action')}`);
+    }
+  }, [actions.length, hasNextPage, totalCount, announce]);
+
   function handleLoadMore() {
     askedForMoreRef.current = true;
+    shownBeforeRef.current = actions.length;
     loadMore();
   }
 

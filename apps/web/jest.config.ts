@@ -3,9 +3,6 @@ import nextJest from 'next/jest.js';
 
 const createJestConfig = nextJest({ dir: './' });
 
-// The thresholds are reported now and enforced from task 11.4, which sets the variable in CI.
-const enforceThresholds = process.env.COVERAGE_THRESHOLDS === '1';
-
 const config: Config = {
   testEnvironment: 'jest-fixed-jsdom',
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
@@ -17,9 +14,11 @@ const config: Config = {
     '!src/gql/**',
     '!src/test/**',
   ],
-  coverageThreshold: enforceThresholds
-    ? { global: {}, './src/**/hooks/**': { lines: 80 }, './src/**/lib/**': { lines: 80 } }
-    : undefined,
+  coverageThreshold: {
+    global: {},
+    './src/**/hooks/**': { lines: 80 },
+    './src/**/lib/**': { lines: 80 },
+  },
 };
 
 // MSW 2 is CommonJS, but some of its dependencies ship only ES modules, and Jest runs in CommonJS

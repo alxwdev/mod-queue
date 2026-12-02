@@ -1,4 +1,5 @@
 import type { TooltipContentProps } from 'recharts';
+import { VisuallyHidden } from '@/components/ui/visually-hidden';
 import type { ChartPoint } from './chart-figure';
 
 // Only the charts import this file, so it stays in their chunks.
@@ -35,12 +36,16 @@ export function ChartTooltip({ active, payload }: TooltipContentProps) {
   const point = payload[0]?.payload as ChartPoint | undefined;
   if (!active || !point) return null;
   return (
-    <div
-      role="status"
-      className="rounded-md border border-line bg-surface-raised px-3 py-2 text-sm shadow-md"
-    >
-      <p className="font-semibold text-fg">{point.valueText}</p>
-      <p>{point.label}</p>
+    <div className="rounded-md border border-line bg-surface-raised px-3 py-2 text-sm shadow-md">
+      {/*
+       * One text node: when React changed two lines of a status one after the other, NVDA read it
+       * twice, the first time with the name of the point before.
+       */}
+      <VisuallyHidden role="status">{`${point.valueText}, ${point.label}`}</VisuallyHidden>
+      <p aria-hidden="true" className="font-semibold text-fg">
+        {point.valueText}
+      </p>
+      <p aria-hidden="true">{point.label}</p>
     </div>
   );
 }

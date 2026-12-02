@@ -6,9 +6,6 @@ import type { Config } from 'jest';
 const envFile = '../../.env';
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
-// The thresholds are reported now and enforced from task 11.4, which sets the variable in CI.
-const enforceThresholds = process.env.COVERAGE_THRESHOLDS === '1';
-
 const config: Config = {
   testEnvironment: 'node',
   transform: { '^.+\\.[jt]s$': '@swc/jest' },
@@ -21,9 +18,7 @@ const config: Config = {
   // All integration tests share one database: parallel workers would truncate each other's rows.
   maxWorkers: 1,
   collectCoverageFrom: ['src/**/*.ts', '!src/**/*.test.ts', '!src/generated/**'],
-  coverageThreshold: enforceThresholds
-    ? { global: {}, './src/lib/': { lines: 80 }, './src/services/': { lines: 80 } }
-    : undefined,
+  coverageThreshold: { global: {}, './src/lib/': { lines: 80 }, './src/services/': { lines: 80 } },
 };
 
 export default config;

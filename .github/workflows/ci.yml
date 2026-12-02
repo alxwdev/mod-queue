@@ -99,6 +99,12 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
       - run: pnpm test:e2e
+      # Lighthouse CI (lighthouserc.json) starts the same build on :3000 against the E2E database,
+      # which the tests leave seeded, and uploads the reports to temporary public storage.
+      - name: Lighthouse CI
+        run: pnpm lhci
+        env:
+          DATABASE_URL: postgresql://modqueue:modqueue@localhost:5432/modqueue_e2e
       - name: Upload the Playwright report
         if: failure()
         uses: actions/upload-artifact@v7

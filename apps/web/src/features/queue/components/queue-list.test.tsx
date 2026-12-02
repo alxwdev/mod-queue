@@ -169,14 +169,14 @@ describe('QueueList', () => {
     );
     renderList();
     const second = () => screen.getAllByRole('option')[1]!;
-    expect(second()).toHaveStyle({ height: '72px', transform: 'translateY(72px)' });
+    expect(second()).toHaveStyle({ minHeight: '72px', transform: 'translateY(72px)' });
 
     act(() => {
       isPhone = true;
       for (const listener of listeners) listener();
     });
 
-    expect(second()).toHaveStyle({ height: '88px', transform: 'translateY(88px)' });
+    expect(second()).toHaveStyle({ minHeight: '88px', transform: 'translateY(88px)' });
   });
 
   // The screen tests (queue-screen.keyboard.test.tsx) check the moves; here, the focused row.
