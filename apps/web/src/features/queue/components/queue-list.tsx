@@ -1,5 +1,6 @@
 import {
   defaultRangeExtractor,
+  measureElement,
   type Range,
   type ScrollToOptions,
   useVirtualizer,
@@ -21,7 +22,8 @@ import { useMediaQuery } from '@/lib/hooks/use-media-query';
 import { useMinuteClock } from '@/lib/hooks/use-minute-clock';
 import { QueueRow, topReasonOf } from './queue-row';
 
-// Fixed row heights (design.md): the list never measures a row. Below md, a row has a fourth line.
+// The row heights of design.md, as least heights: text spacing of a user style sheet (WCAG 1.4.12)
+// makes the rows higher. Below md, a row has a fourth line.
 const ROW_HEIGHT_PX = { desktop: 72, phone: 88 };
 const PHONE_QUERY = '(width < 48rem)';
 const OVERSCAN = 8;
@@ -101,6 +103,12 @@ export function QueueList({
     count,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => rowHeight,
+    // Only the resize observer measures a row. A row that mounts keeps the height it had, else
+    // gets `rowHeight`, so a mount reads no layout.
+    measureElement: (element, entry, instance) =>
+      entry
+        ? measureElement(element, entry, instance)
+        : (instance.itemSizeCache.get(getItemKey(instance.indexFromElement(element))) ?? rowHeight),
     overscan: OVERSCAN,
     getItemKey,
     rangeExtractor,
@@ -202,7 +210,8 @@ export function QueueList({
                 position={virtualItem.index + 1}
                 queueSize={totalCount}
                 start={virtualItem.start}
-                height={virtualItem.size}
+                minHeight={rowHeight}
+                measureRef={virtualizer.measureElement}
                 isActive={item.id === activeId}
                 isSelected={selectedIds.has(item.id)}
                 isTabStop={virtualItem.index === tabStopIndex}

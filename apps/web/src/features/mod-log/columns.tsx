@@ -48,12 +48,15 @@ export function buildModLogColumns(now: number) {
 }
 
 // The exact time is text, not a tooltip: a tooltip needs a trigger that takes the focus, so each
-// row would be a tab stop.
+// row would be a tab stop. A line break, not two blocks: NVDA ran two blocks together ("2 h
+// agoDec 1") when it read the table region. The second line has the text size of the element, so
+// the two lines keep their heights.
 function ActionTime({ createdAt, now }: { createdAt: string; now: number }) {
   return (
-    <time dateTime={createdAt} className="whitespace-nowrap tabular-nums">
-      <span className="block">{formatTimeAgo(createdAt, now)}</span>
-      <span className="block text-xs text-fg-subtle">{formatDateTime(createdAt)}</span>
+    <time dateTime={createdAt} className="block text-xs whitespace-nowrap tabular-nums">
+      <span className="text-sm">{formatTimeAgo(createdAt, now)}</span>
+      <br />
+      <span className="text-fg-subtle">{formatDateTime(createdAt)}</span>
     </time>
   );
 }

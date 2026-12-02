@@ -5,11 +5,12 @@ import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
-import { dialogLayout, overlayClassName } from './dialog';
+import { dialogLayout, overlayClassName, scrollFocusedIntoView } from './dialog';
 import { IconButton } from './icon-button';
 
+// Forced colors drop the shadow and the scrim, so a border shows the edge of the sheet.
 const sheetVariants = cva(
-  'fixed inset-y-0 right-0 z-overlay flex flex-col bg-surface-raised text-fg shadow-lg motion-safe:data-[state=closed]:animate-slide-out-right motion-safe:data-[state=open]:animate-slide-in-right',
+  'fixed inset-y-0 right-0 z-overlay flex flex-col bg-surface-raised text-fg shadow-lg forced-colors:border-l motion-safe:data-[state=closed]:animate-slide-out-right motion-safe:data-[state=open]:animate-slide-in-right',
   {
     variants: {
       side: {
@@ -71,6 +72,7 @@ export function Sheet({
           data-hotkeys-scope={hotkeysScope}
           onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
+          onFocus={scrollFocusedIntoView}
           className={sheetVariants({ side })}
         >
           <div className={dialogLayout.header}>

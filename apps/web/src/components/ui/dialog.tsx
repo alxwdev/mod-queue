@@ -3,7 +3,7 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import type { ComponentProps, FocusEvent, ReactElement, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { IconButton } from './icon-button';
 
@@ -11,9 +11,12 @@ import { IconButton } from './icon-button';
 export const overlayClassName =
   'fixed inset-0 bg-scrim motion-safe:data-[state=closed]:animate-fade-out motion-safe:data-[state=open]:animate-fade-in';
 
-/** A dialog box: the whole screen below `md`, a centred box of the chosen width from `md`. */
+/**
+ * A dialog box: the whole screen below `md`, a centred box of the chosen width from `md`. Forced
+ * colors drop the shadow and the scrim, so a border shows its edge.
+ */
 export const dialogContentVariants = cva(
-  'fixed inset-0 z-dialog flex flex-col bg-surface-raised text-fg shadow-lg motion-safe:data-[state=closed]:animate-fade-out motion-safe:data-[state=open]:animate-fade-in md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[calc(100dvh-4rem)] md:w-[calc(100%-4rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg',
+  'fixed inset-0 z-dialog flex flex-col bg-surface-raised text-fg shadow-lg forced-colors:border motion-safe:data-[state=closed]:animate-fade-out motion-safe:data-[state=open]:animate-fade-in md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[calc(100dvh-4rem)] md:w-[calc(100%-4rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-lg',
   {
     variants: { size: { sm: 'md:max-w-96', md: 'md:max-w-128', lg: 'md:max-w-160' } },
     defaultVariants: { size: 'md' },
@@ -33,6 +36,15 @@ export const dialogLayout = {
   footer: 'mt-auto flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3',
   close: 'absolute top-2.5 right-3',
 };
+
+/**
+ * Shows the control that gets the focus in a dialog or a sheet. Radix moves the focus round from the
+ * last control to the first one (and back) with `preventScroll`, so a control outside the scrolled
+ * body would stay hidden (WCAG 2.4.11).
+ */
+export function scrollFocusedIntoView(event: FocusEvent<HTMLElement>) {
+  event.target.scrollIntoView({ block: 'nearest' });
+}
 
 type DialogProps = Pick<
   ComponentProps<typeof DialogPrimitive.Root>,
@@ -75,6 +87,7 @@ export function Dialog({
         <DialogPrimitive.Content
           onKeyDown={onKeyDown}
           onCloseAutoFocus={onCloseAutoFocus}
+          onFocus={scrollFocusedIntoView}
           className={dialogContentVariants({ size })}
         >
           <div className={dialogLayout.header}>

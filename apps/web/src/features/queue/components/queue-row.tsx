@@ -40,9 +40,12 @@ type QueueRowProps = {
   /** 1-based position in the whole queue. */
   position: number;
   queueSize: number;
-  /** The offset from the top of the list and the height, in px: the list positions the row. */
+  /** The offset from the top of the list, in px: the list positions the row. */
   start: number;
-  height: number;
+  /** The least height, in px; text spacing of a user style sheet can make the row higher. */
+  minHeight: number;
+  /** Lets the list measure the row. */
+  measureRef: (element: HTMLDivElement | null) => void;
   isActive: boolean;
   isSelected: boolean;
   /** The one row of the list that Tab reaches (roving tabindex). */
@@ -70,7 +73,8 @@ export const QueueRow = memo(function QueueRow({
   position,
   queueSize,
   start,
-  height,
+  minHeight,
+  measureRef,
   isActive,
   isSelected,
   isTabStop,
@@ -83,18 +87,24 @@ export const QueueRow = memo(function QueueRow({
     // The listbox handles the keys of its options (task 8.1).
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events
     <div
+      ref={measureRef}
       id={`queue-row-${id}`}
+      // The list reads the index of a row that it measures from here (TanStack Virtual).
+      data-index={position - 1}
       role="option"
       aria-selected={isSelected}
       aria-posinset={position}
       aria-setsize={queueSize}
       tabIndex={isTabStop ? 0 : -1}
       onClick={() => onActivate(id)}
-      style={{ height, transform: `translateY(${start}px)` }}
+      style={{ minHeight, transform: `translateY(${start}px)` }}
       className={cn(
         // A transparent left border when not active, so the content does not move.
         'absolute top-0 left-0 flex w-full cursor-default border-b border-l-3 border-line border-l-transparent bg-surface -outline-offset-2 select-none',
-        isActive && 'border-l-accent bg-row-active',
+        // Forced colors paint a transparent border: Canvas hides it, Highlight marks the active row.
+        isActive
+          ? 'border-l-accent bg-row-active forced-colors:border-l-[color:Highlight]'
+          : 'forced-colors:border-l-[color:Canvas]',
         // After the active classes: a selected active row has the selected background.
         isSelected && 'bg-row-selected',
       )}
@@ -125,9 +135,10 @@ export const QueueRow = memo(function QueueRow({
       {/*
        * The DOM order is the order in which screen readers read the option: the text first. The
        * grid places the parts. Phone: meta and age / text / reasons and author. From md: meta,
-       * author and age / text and the reasons column.
+       * author and age / text and the reasons column. The rows of the grid have the design heights at
+       * least: spaced or larger text makes them, and the row, higher (WCAG 1.4.12).
        */}
-      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] grid-rows-[1rem_2.5rem_1.25rem] items-center gap-x-2 self-center px-3 md:grid-rows-[1rem_2.5rem] md:pr-4 md:pl-0">
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] grid-rows-[minmax(1rem,auto)_minmax(2.5rem,auto)_minmax(1.25rem,auto)] items-center gap-x-2 self-center px-3 md:grid-rows-[minmax(1rem,auto)_minmax(2.5rem,auto)] md:pr-4 md:pl-0">
         <p
           className={cn(
             'col-span-3 row-start-2 line-clamp-2 self-start text-sm break-words md:col-span-2',
