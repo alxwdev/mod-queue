@@ -32,7 +32,8 @@ export function Switch({ label, description, id, className, ...props }: SwitchPr
       <SwitchPrimitive.Root
         id={switchId}
         aria-describedby={descriptionId}
-        className="inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-line-strong p-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-accent"
+        // The ::before is the touch target: 24 px high around the 20 px track (design.md).
+        className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-line-strong p-0.5 transition-colors before:absolute before:inset-x-0 before:-inset-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-accent"
         {...props}
       >
         <SwitchPrimitive.Thumb className="size-4 rounded-full bg-surface shadow-sm transition-transform data-[state=checked]:translate-x-4" />

@@ -19,7 +19,9 @@ export function Checkbox({ label, id, className, ...props }: CheckboxProps) {
     <span className={cn('inline-flex items-start gap-2', className)}>
       <CheckboxPrimitive.Root
         id={checkboxId}
-        className="group peer mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm border border-line-strong bg-surface text-accent-fg transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=indeterminate]:border-accent data-[state=indeterminate]:bg-accent"
+        // The ::before is the touch target: 24 × 24 px around the 16 px box (design.md). Its inset
+        // counts from inside the 1 px border.
+        className="group peer relative mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm border border-line-strong bg-surface text-accent-fg transition-colors before:absolute before:-inset-1.25 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=indeterminate]:border-accent data-[state=indeterminate]:bg-accent"
         {...props}
       >
         <CheckboxPrimitive.Indicator>

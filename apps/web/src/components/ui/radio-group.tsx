@@ -90,7 +90,9 @@ export function RadioGroupItem({
       <RadioGroupPrimitive.Item
         id={itemId}
         aria-describedby={descriptionId}
-        className="peer mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-line-strong bg-surface disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-accent"
+        // The ::before is the touch target: 24 × 24 px around the 16 px circle (design.md). Its
+        // inset counts from inside the 1 px border.
+        className="peer relative mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-line-strong bg-surface before:absolute before:-inset-1.25 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-accent"
         {...props}
       >
         <RadioGroupPrimitive.Indicator className="size-2 rounded-full bg-accent" />
