@@ -100,3 +100,31 @@ The smallest margin is the performance score of `/health` (0.97 against 0.95), s
 4. Every other write to a `Content` object, such as the preview of the next item, makes the watch read the list again (25 ms).
 
 The app has no option that skips these reads. A throwaway `read` of the `queue` field that returned the stored list without a new `edges` array (and without the `canRead` check of `relayStylePagination`) made the reads about 27 % faster (long tasks at 5,000 items: 138 ms instead of 50 + 176 + 103 ms), but each read still went through all items. It was not kept. A real fix changes the cache design: pages stored apart, or a limit on the loaded items.
+
+## Coverage (task 11.4, 2026-12-02)
+
+**Setup.** `pnpm test:coverage` (Jest 30.5.2) on the owner's Windows 11 computer, the API tests against the local Postgres, the web tests with 4 workers.
+
+**Gate.** The line threshold is 80 % in every package. Jest applies it each time it collects coverage: `pnpm test:coverage`, locally and in the CI `quality` job. `pnpm test` collects no coverage, so it does not check the thresholds. A threshold on a folder (`api`) applies to all files of the folder together; a threshold on a glob (`web`) applies to each file that matches it.
+
+| Package  | Threshold applies to                      | Lines covered                                                      |
+| -------- | ----------------------------------------- | ------------------------------------------------------------------ |
+| `shared` | all of `src`                              | 100 % (70 of 70)                                                   |
+| `api`    | `src/lib/`, all files together            | 97.67 % (42 of 43)                                                 |
+| `api`    | `src/services/`, all files together       | 98.84 % (171 of 173)                                               |
+| `web`    | each of the 12 files in a `hooks/` folder | 100 %, except `use-moderation.ts` with 99.14 % (276 of 277 in all) |
+| `web`    | each of the 23 files in a `lib/` folder   | 100 % (294 of 294)                                                 |
+
+The 5 files of `src/lib/hooks/` match both globs. No folder was below the threshold, so this task added no tests. The line of `src/lib/` without coverage is `systemClock`: the tests pass a fixed clock.
+
+**All files.** The totals of the files that each package collects coverage from, not only the threshold folders:
+
+| Package  | Tests | Statements | Branches      | Functions | Lines   |
+| -------- | ----- | ---------- | ------------- | --------- | ------- |
+| `shared` | 112   | 92.23 %    | 94.28 %       | 100 %     | 100 %   |
+| `api`    | 185   | 87.96 %    | 87.55 %       | 86.02 %   | 88.35 % |
+| `web`    | 925   | 95.18 %    | 94.97–95.07 % | 94.41 %   | 96.49 % |
+
+The branches of `web` differed by one branch between two runs. The API total is lower because the tests do not run the entry points and the scripts of the package: `db.ts`, `index.ts`, `dev-server.ts`, `seed/cli.ts` and `seed/reset.ts` have 0 %.
+
+**Check.** Each threshold was raised by hand above its measured value (`shared` 100.01 %; `api` 98 % for `src/lib/` and 99 % for `src/services/`; `web` 99.5 % for `hooks/` and 100.01 % for `lib/`). `pnpm test:coverage` then failed in that package and named the folder or the file. As committed, it passes.
