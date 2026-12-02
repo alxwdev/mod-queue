@@ -55,7 +55,18 @@ Measured numbers of ModQueue: performance, coverage, Lighthouse and the bug bash
 | `/health`  | 0.97–0.98   | 1.00          | 0.96           | 1,076–1,206 ms | 0   | 2–5 ms   | 577.9 KB |
 | `/reasons` | 0.99        | 1.00          | 0.96           | 930–981 ms     | 0   | 0–1 ms   | 440.0 KB |
 
-Best practices is 0.96 on every screen because the app has no favicon: `/favicon.ico` returns 404, and the browser logs it as a console error. Owner's choice: no icon in this task. CI: not measured yet.
+Best practices is 0.96 on every screen because the app has no favicon: `/favicon.ico` returns 404, and the browser logs it as a console error. Owner's choice: no icon in this task.
+
+**CI.** The first run in GitHub Actions (job `e2e` of the day 11 pull request, 2026-12-01) passed every assertion. The median runs (Chrome 158 on the GitHub runner, benchmark index 2,992–3,453):
+
+| Screen     | Performance | Accessibility | Best practices | LCP      | CLS | TBT   | Scripts  |
+| ---------- | ----------- | ------------- | -------------- | -------- | --- | ----- | -------- |
+| `/queue`   | 0.98        | 1.00          | 0.96           | 1,106 ms | 0   | 76 ms | 443.5 KB |
+| `/log`     | 0.99        | 1.00          | 0.96           | 1,003 ms | 0   | 26 ms | 440.2 KB |
+| `/health`  | 0.97        | 1.00          | 0.96           | 1,218 ms | 0   | 2 ms  | 578.0 KB |
+| `/reasons` | 0.99        | 1.00          | 0.96           | 973 ms   | 0   | 0 ms  | 440.2 KB |
+
+The smallest margin is the performance score of `/health` (0.97 against 0.95), so the CI gate stays at 0.95.
 
 ## Holding `j` (task 11.3, 2026-12-01)
 
