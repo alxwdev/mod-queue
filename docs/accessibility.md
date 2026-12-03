@@ -218,7 +218,7 @@ Who did what (owner's choices): the agent pressed the keys for NVDA and read its
 - The date picker button in From and To has the focus ring of Chrome, not the outline of the app.
 - In forced colors, Chrome keeps the colours of an SVG (`forced-color-adjust: preserve-parent-color`): the charts keep the colours of the app, and the focus ring of a chart is the blue of the app (3.15:1 on the contrast theme, more than the 3:1 that WCAG asks for).
 - Narrator scan mode keeps the letters that are its own keys, such as `b`: the shortcut does not reach the app, and the Ban… button does the same. The shortcuts dialog tells only NVDA users to press NVDA + Space.
-- After Undo in a toast, the focus stays on the list of the toasts, and NVDA reads the closed toast again before "Undone". `Tab` goes on from there.
+- After Undo in a toast, the focus stays on the list of the toasts, and NVDA reads the closed toast again before "Undone". `Tab` goes on from there. Fixed in task 12.1: the focus goes to the first restored row, as after `z` (not yet checked with NVDA).
 - The error below To is not spoken when it appears: the count ("0 actions") is. It is read as the description of To when the focus moves inside the field or comes back to it.
 - NVDA reads the shortcuts dialog and the archive dialog again by itself after their first control.
 - Not checked: JAWS, VoiceOver, TalkBack, a real phone, the light contrast themes (the script turns on the last contrast theme only), Narrator on the other screens.

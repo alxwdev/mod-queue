@@ -88,6 +88,8 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - In the Chrome on this computer, a date field takes the year first when you type digits into it (`2026`, `12`, `02`). (from 11.5)
 - NVDA reads a `status` region once for each text node that React changes: put a message in one text node (`{`${a}, ${b}`}`), not in two elements. It also does not read the new name of a button that keeps the focus: announce the result. (from 11.5)
 - Forced colors in Chromium: `test.use({ forcedColors: 'active' })` in Playwright. Chrome keeps the author colours of an SVG (`forced-color-adjust: preserve-parent-color`), so the charts do not change. A Windows contrast theme can be turned on and off by script with `SystemParametersInfo` (`SPI_SETHIGHCONTRAST`); Windows always took the last contrast theme (`hcblack.theme`), whatever scheme name the script gave. Back up the theme file first. (from 11.5)
+- Radix Toast moves the focus from a toast that closes (`Esc`, Close, an action) to the list of toasts (the viewport `ol`), before a `keydown` listener on `document` runs. `toastListOf(element)` of `components/ui/toast.tsx` finds that list. Check it at the click: the button that had the focus is detached later, and `closest()` on it finds nothing. `canMoveFocus()` of `queue-screen.tsx` also guards `Esc` (clear the selection), so it must not count the list of toasts; only the pending-focus effect does. (from 12.1)
+- `apps/web/src/app/icon.svg` has "MQ" as outlines of Inter Bold, because an SVG icon cannot load a web font. To change it, outline the new text again; a `<text>` element falls back to a system font. (from 12.1)
 
 ## 2.4
 

@@ -47,7 +47,7 @@ function ageFilter(age: QueueAge | null | undefined, now: Date): Prisma.DateTime
  * The queue as a Prisma filter: pending items that are visible at `now` and match `filter`.
  * An empty list filters nothing, like a missing one.
  */
-export function buildQueueWhere(
+function buildQueueWhere(
   filter: QueueFilter | null | undefined,
   now: Date,
 ): Prisma.ContentWhereInput {

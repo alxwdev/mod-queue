@@ -88,10 +88,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             />
           ))}
         </TooltipProvider>
-        <ToastPrimitive.Viewport className="fixed inset-x-0 bottom-20 z-toast flex flex-col gap-2 px-4 md:right-6 md:bottom-24 md:left-auto md:w-96 md:px-0" />
+        <ToastPrimitive.Viewport
+          data-toast-viewport
+          className="fixed inset-x-0 bottom-20 z-toast flex flex-col gap-2 px-4 md:right-6 md:bottom-24 md:left-auto md:w-96 md:px-0"
+        />
       </ToastPrimitive.Provider>
     </ToastContext>
   );
+}
+
+/** The list of toasts that holds `element`, if one does: Radix moves the focus there from a toast that closes. */
+export function toastListOf(element: Element | null): HTMLElement | null {
+  return element?.closest<HTMLElement>('[data-toast-viewport]') ?? null;
 }
 
 /** Shows toasts through `show({ title, description, variant, action, duration })`. */

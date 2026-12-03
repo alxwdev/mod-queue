@@ -20,3 +20,16 @@ test.describe('smoke', { tag: ['@desktop', '@tablet', '@phone'] }, () => {
     await expectNoA11yViolations(page);
   });
 });
+
+test.describe('icon', { tag: ['@desktop', '@no-tablet', '@no-phone'] }, () => {
+  // Without one, the browser asks for /favicon.ico, and its 404 is a console error.
+  test('the page names an icon that loads as SVG', async ({ page, request }) => {
+    await page.goto('/queue');
+
+    const icon = page.locator('link[rel="icon"]');
+    await expect(icon).toHaveAttribute('href', /.+/);
+    const response = await request.get((await icon.getAttribute('href')) ?? '');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('image/svg+xml');
+  });
+});
