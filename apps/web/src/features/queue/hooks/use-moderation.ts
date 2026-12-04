@@ -354,6 +354,8 @@ export function useModeration({
     queueVariablesRef.current = queueVariables;
     onToastUndoRef.current = onToastUndo;
   });
+  // The actions without a response yet: a batch joins the undo stack only with the response.
+  const inFlightRef = useRef(new Set<Promise<ModerationResult>>());
 
   return useMemo(() => {
     const context: ModerationContext = {
@@ -364,13 +366,22 @@ export function useModeration({
       queueVariables: queueVariablesRef,
       onToastUndo: onToastUndoRef,
     };
+    function track(command: Command) {
+      const running = runCommand(context, command);
+      const inFlight = inFlightRef.current;
+      inFlight.add(running);
+      const forget = () => inFlight.delete(running);
+      void running.then(forget, forget);
+      return running;
+    }
     return {
-      approve: (ids: readonly string[]) => runCommand(context, { kind: 'approve', ids }),
+      approve: (ids: readonly string[]) => track({ kind: 'approve', ids }),
       remove: (ids: readonly string[], values: RemoveFormValues) =>
-        runCommand(context, { kind: 'remove', ids, values }),
-      ban: (ids: readonly string[], values: BanFormValues) =>
-        runCommand(context, { kind: 'ban', ids, values }),
+        track({ kind: 'remove', ids, values }),
+      ban: (ids: readonly string[], values: BanFormValues) => track({ kind: 'ban', ids, values }),
       undoLast: async (): Promise<UndoResult | null> => {
+        // `z` right after `a` undoes that approve, not the action before it: wait for its batch.
+        await Promise.allSettled(inFlightRef.current);
         const entry = pop();
         return entry ? undoEntry(context, entry) : null;
       },

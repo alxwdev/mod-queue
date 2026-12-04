@@ -682,6 +682,35 @@ describe('useModeration', () => {
     expect(result.current.totalCount).toBe(120);
   });
 
+  // `z` right after `a`: the batch of the approve joins the undo stack only with the response.
+  it('undo before the response of the last action undoes that action, not the one before it', async () => {
+    const mock = serve();
+    const { result } = await renderLoaded();
+    await run(() => result.current.moderation.approve(['content-00001']));
+    const approving = await start(() => result.current.moderation.approve(['content-00002']));
+
+    const undone = await start(() => result.current.moderation.undoLast());
+    await finish(approving);
+
+    await expect(finish(undone)).resolves.toEqual({ ok: true, restoredIds: ['content-00002'] });
+    expect(mock.variablesOf('UndoModeration')).toEqual([{ batchId: 'batch:content-00002' }]);
+    expect(result.current.ids).toContain('content-00002');
+    expect(result.current.ids).not.toContain('content-00001');
+    expect(result.current.moderation.canUndo).toBe(true);
+  });
+
+  it('undo before the response of the only action undoes it when the response comes', async () => {
+    serve();
+    const { result } = await renderLoaded();
+    const approving = await start(() => result.current.moderation.approve(['content-00002']));
+
+    const undone = await start(() => result.current.moderation.undoLast());
+    await finish(approving);
+
+    await expect(finish(undone)).resolves.toEqual({ ok: true, restoredIds: ['content-00002'] });
+    expect(statusOf(result.current.client, 'content-00002')).toBe('PENDING');
+  });
+
   it('clears the undo stack when the moderator changes', async () => {
     serve();
     const { result } = await renderLoaded();
