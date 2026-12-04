@@ -313,6 +313,23 @@ describe('QueueScreen focus rules', () => {
 
       expect(rowOf(4)).toHaveFocus();
     });
+
+    it('Undo in a toast moves the focus to the restored item', async () => {
+      const { user } = await renderScreen();
+      await user.keyboard('j');
+      await expectFocusOnRow(2);
+      await user.keyboard('a');
+      await expectFocusOnRow(3);
+      const toast = await findToast('Approved');
+      // As after F8 and Tab. Radix moves the focus out of a toast that closes, to the list of toasts.
+      act(() => within(toast).getByRole('button', { name: 'Undo' }).focus());
+
+      await user.keyboard('{Enter}');
+
+      await expectFocusOnRow(2);
+      expect(rowOf(2)).toHaveAttribute('tabindex', '0');
+      expect(await findPreview('Comment by user_2')).toBeInTheDocument();
+    });
   });
 
   it('an undo from the empty queue focuses the row before the response', async () => {

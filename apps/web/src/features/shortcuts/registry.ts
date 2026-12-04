@@ -73,9 +73,6 @@ export const SHORTCUTS = [
 
 export type ShortcutId = (typeof SHORTCUTS)[number]['id'];
 
-/** A shortcut that the setting "Single-key shortcuts" turns off. */
-export type SingleKeyShortcutId = Extract<(typeof SHORTCUTS)[number], { singleKey: true }>['id'];
-
 /** Returns the registry entry of `id`. */
 export function getShortcut(id: ShortcutId) {
   const shortcut = SHORTCUTS.find((entry) => entry.id === id);

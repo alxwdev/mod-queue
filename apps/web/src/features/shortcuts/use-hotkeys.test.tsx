@@ -61,6 +61,29 @@ describe('useHotkeys', () => {
     expect(approve).toHaveBeenCalledTimes(1);
   });
 
+  it('matches a letter of a non-Latin layout by the place of its key', () => {
+    const approve = jest.fn();
+    const next = jest.fn();
+    renderHotkeys({ approve, next });
+
+    // The Ukrainian layout types "о" on the J key and "ф" on the A key.
+    press('о', { code: 'KeyJ' });
+    press('ф', { code: 'KeyA' });
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(approve).toHaveBeenCalledTimes(1);
+  });
+
+  it('matches a Latin letter by the letter, not by the place of its key', () => {
+    const undo = jest.fn();
+    renderHotkeys({ undo });
+
+    // QWERTZ types "z" on the key that QWERTY has "y" on.
+    press('z', { code: 'KeyY' });
+
+    expect(undo).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores an event that a component handled already', () => {
     const approve = jest.fn();
     renderHotkeys({ approve });

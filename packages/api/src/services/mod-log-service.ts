@@ -49,9 +49,7 @@ function parseSearch(search: string | null | undefined): string {
  * An empty list or a blank search filters nothing; a search over 100 characters throws
  * `BAD_USER_INPUT`.
  */
-export function buildModLogWhere(
-  filter: ModLogFilter | null | undefined,
-): Prisma.ModActionWhereInput {
+function buildModLogWhere(filter: ModLogFilter | null | undefined): Prisma.ModActionWhereInput {
   const { types, moderatorUsernames, search, from, to }: ModLogFilter = filter ?? {};
   const text = parseSearch(search);
   // Prisma puts the value into an ILIKE pattern as it is, so `%` and `_` would be wildcards.
