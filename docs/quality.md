@@ -186,3 +186,45 @@ The change of the database variables (2026-12-03) took production down for about
 | moderate | GHSA-g3hv-75wg-m249 | `minimatch` 10.2.6 (`@sentry/nextjs` → `@sentry/bundler-plugins` → `glob`) | Not fixed (moderate): the Sentry bundler plugin runs only in the build, where it finds the source maps.                                                                                                                                                                                                                                                                              |
 | moderate | GHSA-c859-jr93-m5j4 | `minimatch` 10.2.6 (same path)                                             | As above.                                                                                                                                                                                                                                                                                                                                                                            |
 | moderate | GHSA-qxr8-q827-836c | `glob` 13.0.7 (`@sentry/nextjs` → `@sentry/bundler-plugins`)               | As above.                                                                                                                                                                                                                                                                                                                                                                            |
+
+## Production release (task 12.2, 2026-12-06)
+
+**Setup.** Production (https://mod-queue.vercel.app) after the merge of pull request #11 (`day-12-release`, merge commit `1568563`). The owner checked Vercel and Sentry. The agent checked the routes, the headers and the data with `curl` and GraphQL, and ran Lighthouse, from the owner's Windows 11 computer, 20:34–21:17 UTC.
+
+**Smoke checklist** (from `docs/plan/release.md`):
+
+- [x] Environment variables set for Production and Preview; `E2E_TEST_ROUTES` is not set. The owner, in Vercel → Settings → Environment Variables: no environment has `E2E_TEST_ROUTES`; `DATABASE_URL` and `DATABASE_URL_UNPOOLED` each have one row for Production and one for Preview, with different Neon endpoints. One approve on the preview of `day-12-release` (its `/dev/ui` answers 200, so it is a preview build) changed only the preview: its queue went from 12,500 to 12,499 items, and production kept 10,500 items and the same last row in the mod log.
+- [x] Migrations applied; data seeded; the cron job is listed in Vercel → Cron Jobs. The build log of the production deployment has `No pending migrations to apply.` (1 migration). The owner ran the reset cron by hand: `{"visiblePending":10500,"scheduled":2000,"resolved":2000,"reports":30995,"actions":2000}`, HTTP 200. Vercel lists `/api/cron/reset-demo` as Active, "At 05:00 AM UTC" (`0 5 * * *`).
+- [x] `/api/test/reset` → 404; `/dev/ui` → 404; the cron route without the secret → 401. `POST /api/test/reset` answered 404 (the owner sent it, because the permission classifier of Claude Code blocked the agent's request). `GET /dev/ui` answered 404, and `GET /api/cron/reset-demo` without a secret 401.
+- [x] Security headers present. `curl -I https://mod-queue.vercel.app/queue` shows `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY` and `Permissions-Policy: camera=(), microphone=(), geolocation=()`; Vercel adds `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`.
+- [x] Sentry: source maps resolve; the environment is `production`; Web Vitals arrive.
+  - Source maps: the production build uploaded two bundles (294 and 75 files) for the release `15685632f28b`, the merge commit. No production event has this release yet, so the owner opened the newest production issue (`MODQUEUE-WEB-6`, 2026-12-03, a server error): its frames show `packages/api/src/context.ts:63:15` and `packages/api/src/http/fetch-handler.ts:43:22` with the source lines.
+  - Environment and Web Vitals: in headed Chromium, the second of two loads of `/queue` sent a sampled pageload transaction (sample rate 0.2) with `environment: production`, the release of the merge commit and the measurements LCP 424 ms, CLS 0, FCP 80 ms and TTFB 11 ms. In Sentry (Explore → Traces, `span.op:pageload`, `production`, 24 hours; this Sentry has no Insights menu), the owner saw 6 pageload spans: 4 of `/queue`, 1 of `/log` and 1 of `/reasons`, from the agent's browser and the Lighthouse runs. The `/reasons` span has `measurements.score` for FCP, LCP and TTFB, with a total of 1.00; the weight of CLS is 0 there.
+  - Errors: Sentry has no new issue in `production` since the merge. The five open production issues are from 2026-12-02 and 2026-12-03.
+- [x] Lighthouse on production (desktop and mobile), below.
+
+**Lighthouse.** `@lhci/cli` 0.16.1 (Lighthouse 13.6.0), `collect` only (no upload), 3 runs for each URL, headless Chrome 158 (benchmark index 2,388–3,174), 21:11–21:17 UTC. Desktop uses the `desktop` preset, as in CI. Mobile uses the default settings of Lighthouse: a phone screen, simulated slow 4G and a 4× CPU slowdown.
+
+Desktop:
+
+| Screen     | Performance | Accessibility | Best practices | LCP        | CLS | TBT      | Scripts        |
+| ---------- | ----------- | ------------- | -------------- | ---------- | --- | -------- | -------------- |
+| `/queue`   | 0.99        | 1.00          | 1.00           | 919–987 ms | 0   | 44–52 ms | 454.1–454.2 KB |
+| `/log`     | 0.99        | 1.00          | 1.00           | 863–918 ms | 0   | 22–34 ms | 450.7–451.0 KB |
+| `/health`  | 0.99–1.00   | 1.00          | 1.00           | 805–900 ms | 0   | 11–31 ms | 588.4–588.5 KB |
+| `/reasons` | 1.00        | 1.00          | 1.00           | 795–819 ms | 0   | 0–6 ms   | 450.9–451.1 KB |
+
+Mobile:
+
+| Screen     | Performance | Accessibility | Best practices | LCP            | CLS | TBT        | Scripts        |
+| ---------- | ----------- | ------------- | -------------- | -------------- | --- | ---------- | -------------- |
+| `/queue`   | 0.76–0.79   | 1.00          | 1.00           | 3,841–3,854 ms | 0   | 399–511 ms | 422.3–422.5 KB |
+| `/log`     | 0.72–0.75   | 1.00          | 1.00           | 4,092–4,104 ms | 0   | 468–591 ms | 389.5–389.6 KB |
+| `/health`  | 0.73–0.81   | 1.00          | 1.00           | 3,502–4,170 ms | 0   | 416–503 ms | 511.1 KB       |
+| `/reasons` | 0.83–0.85   | 1.00          | 1.00           | 3,497–3,540 ms | 0   | 275–346 ms | 391.8–392.1 KB |
+
+**Best practices** is 1.00 on every screen (0.96 in task 11.3). The pages name `/icon.svg` (task 12.1), so the browser no longer requests `/favicon.ico`, and no run logged a console error.
+
+**Mobile.** Performance is 0.72–0.85: under the simulated slow 4G and the 4× CPU slowdown, LCP is 3.5–4.2 s and TBT 275–591 ms. No earlier number and no budget exist for mobile, because task 11.3 and CI measure the desktop preset only. Each mobile page loads fewer scripts than the desktop page (24 against 28 on `/queue`); the agent did not look into why.
+
+**Scripts.** Vercel sends the scripts to Chrome with brotli (`Content-Encoding: br`); `next start` in task 11.3 sent gzip. The brotli answer is not smaller: for a chunk of 44 KB, brotli gave 45,150 bytes and gzip 44,827 bytes. The desktop numbers are 10.5–11.1 KB above those of task 11.3, with one script more on each screen (`/queue`: 443.4 KB and 27 scripts, now 454.2 KB and 28). The code changed after task 11.3, and Lighthouse also counts the response headers; the agent did not split the difference. Every screen stays below the CI budgets (480 KB, and 620 KB for `/health`).
