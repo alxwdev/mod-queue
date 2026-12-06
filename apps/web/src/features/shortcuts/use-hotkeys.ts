@@ -26,9 +26,18 @@ function findShortcut(event: KeyboardEvent) {
   // `?` needs Shift on most layouts; a letter with Shift is not a shortcut.
   if (event.shiftKey && event.key !== '?') return undefined;
   if (isIgnoredTarget(event.target)) return undefined;
-  // `key` follows the keyboard layout; Caps Lock makes a letter uppercase.
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  const key = shortcutKey(event);
   return SHORTCUTS.find((shortcut) => shortcut.keys.some((entry) => entry === key));
+}
+
+function shortcutKey(event: KeyboardEvent) {
+  if (event.key.length !== 1) return event.key;
+  // `key` follows the keyboard layout; Caps Lock makes a letter uppercase.
+  const typed = event.key.toLowerCase();
+  if (/^[a-z]$/.test(typed)) return typed;
+  // A letter of a non-Latin layout, such as "о" on the J key: the place of the key, as on QWERTY.
+  const place = /^Key([A-Z])$/.exec(event.code)?.[1];
+  return place ? place.toLowerCase() : typed;
 }
 
 /**

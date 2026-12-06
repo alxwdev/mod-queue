@@ -15,7 +15,7 @@ import {
   UNDO_WINDOW_MS,
 } from '@modqueue/shared';
 import { useEffect, useMemo, useRef } from 'react';
-import { useToast } from '@/components/ui/toast';
+import { toastListOf, useToast } from '@/components/ui/toast';
 import {
   APPROVE_CONTENT_MUTATION,
   BAN_AUTHOR_MUTATION,
@@ -221,7 +221,11 @@ type ModerationContext = {
   shortcutsEnabled: boolean;
   /** A ref: an undo from an older toast must restore into the list on screen now. */
   queueVariables: { readonly current: QueueQueryVariables };
+  /** A ref, as `queueVariables`. */
+  onToastUndo: { readonly current: ToastUndoHandler | undefined };
 };
+
+type ToastUndoHandler = (restoredIds: string[], focused: Element | null) => void;
 
 // Module functions, not hook callbacks: a Retry calls the function that showed it.
 
@@ -267,7 +271,12 @@ async function undoEntry(context: ModerationContext, entry: UndoEntry): Promise<
 function undoBatch(context: ModerationContext, batchId: string) {
   // Nothing to do when Z undid the batch already, or the moderator changed.
   const entry = context.undoStack.take(batchId);
-  if (entry) void undoEntry(context, entry);
+  if (!entry) return;
+  // Radix moves the focus from the toast, which closes now, to the list of toasts.
+  const focused = toastListOf(document.activeElement) ?? document.activeElement;
+  void undoEntry(context, entry).then((result) => {
+    if (result.ok) context.onToastUndo.current?.(result.restoredIds, focused);
+  });
 }
 
 async function runCommand(context: ModerationContext, command: Command): Promise<ModerationResult> {
@@ -324,18 +333,29 @@ async function runCommand(context: ModerationContext, command: Command): Promise
 
 /**
  * Approves, removes and bans queue items optimistically, with toasts, Retry and an undo stack;
- * undo puts the items back into the queue list of `queueVariables`.
+ * undo puts the items back into the queue list of `queueVariables`. After an Undo in a toast has
+ * restored items, `onToastUndo` gets their ids and the element that had the focus at the click.
  */
-export function useModeration({ queueVariables }: { queueVariables: QueueQueryVariables }) {
+export function useModeration({
+  queueVariables,
+  onToastUndo,
+}: {
+  queueVariables: QueueQueryVariables;
+  onToastUndo?: ToastUndoHandler;
+}) {
   const client = useApolloClient();
   const toast = useToast();
   const { shortcutsEnabled } = useSettings();
   const { canUndo, push, pop, take } = useUndoStack();
 
   const queueVariablesRef = useRef(queueVariables);
+  const onToastUndoRef = useRef(onToastUndo);
   useEffect(() => {
     queueVariablesRef.current = queueVariables;
+    onToastUndoRef.current = onToastUndo;
   });
+  // The actions without a response yet: a batch joins the undo stack only with the response.
+  const inFlightRef = useRef(new Set<Promise<ModerationResult>>());
 
   return useMemo(() => {
     const context: ModerationContext = {
@@ -344,14 +364,24 @@ export function useModeration({ queueVariables }: { queueVariables: QueueQueryVa
       undoStack: { push, take },
       shortcutsEnabled,
       queueVariables: queueVariablesRef,
+      onToastUndo: onToastUndoRef,
     };
+    function track(command: Command) {
+      const running = runCommand(context, command);
+      const inFlight = inFlightRef.current;
+      inFlight.add(running);
+      const forget = () => inFlight.delete(running);
+      void running.then(forget, forget);
+      return running;
+    }
     return {
-      approve: (ids: readonly string[]) => runCommand(context, { kind: 'approve', ids }),
+      approve: (ids: readonly string[]) => track({ kind: 'approve', ids }),
       remove: (ids: readonly string[], values: RemoveFormValues) =>
-        runCommand(context, { kind: 'remove', ids, values }),
-      ban: (ids: readonly string[], values: BanFormValues) =>
-        runCommand(context, { kind: 'ban', ids, values }),
+        track({ kind: 'remove', ids, values }),
+      ban: (ids: readonly string[], values: BanFormValues) => track({ kind: 'ban', ids, values }),
       undoLast: async (): Promise<UndoResult | null> => {
+        // `z` right after `a` undoes that approve, not the action before it: wait for its batch.
+        await Promise.allSettled(inFlightRef.current);
         const entry = pop();
         return entry ? undoEntry(context, entry) : null;
       },

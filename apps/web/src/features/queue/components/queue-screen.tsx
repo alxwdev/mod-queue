@@ -17,6 +17,7 @@ import { useAnnounce } from '@/components/feedback/announcer';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { Button } from '@/components/ui/button';
+import { toastListOf } from '@/components/ui/toast';
 import type { ModerationMode } from '@/features/moderation-form/form-defaults';
 import { CONTENT_PREVIEW_QUERY } from '@/features/queue/graphql/queue.graphql';
 import { useFocusRow } from '@/features/queue/hooks/use-focus-row';
@@ -128,7 +129,7 @@ export function QueueScreen() {
   const announce = useAnnounce();
   const client = useApolloClient();
   const queueVariables = toQueueVariables(params);
-  const moderation = useModeration({ queueVariables });
+  const moderation = useModeration({ queueVariables, onToastUndo: focusRestored });
   const selectAllRef = useRef<HTMLButtonElement>(null);
   const bulkBarRef = useRef<HTMLDivElement>(null);
   // The changes that the moderator made to the selection since the last action. The toast of an
@@ -277,19 +278,23 @@ export function QueueScreen() {
     // The promise never rejects; the hook shows the toasts.
     void moderation.undoLast().then((result) => {
       leavesEmptyStateRef.current = false;
-      if (!result?.ok) return;
-      // The moderator moved the focus while the undo was on its way (j, a click): it stays there.
-      if (document.activeElement !== focused && document.activeElement !== document.body) return;
-      const restored = new Set(result.restoredIds);
-      // In list order: the API gives the items in another order.
-      const restoredIds = idsRef.current.filter((id) => restored.has(id));
-      const [firstId] = restoredIds;
-      // An item that sorts after the loaded pages is not in the list.
-      if (firstId === undefined) return;
-      dispatch({ type: 'restoreItems', restoredIds });
-      if (isSheetOpen) setParams({ item: firstId }, { history: 'replace' });
-      else pendingFocusRef.current = { id: firstId };
+      if (result?.ok) focusRestored(result.restoredIds, focused);
     });
+  }
+
+  /** After an undo by `z` or in a toast: the first restored item becomes active and gets the focus. */
+  function focusRestored(restoredIds: string[], focused: Element | null) {
+    // The moderator moved the focus while the undo was on its way (j, a click): it stays there.
+    if (document.activeElement !== focused && document.activeElement !== document.body) return;
+    const restored = new Set(restoredIds);
+    // In list order: the API gives the items in another order.
+    const inListOrder = idsRef.current.filter((id) => restored.has(id));
+    const [firstId] = inListOrder;
+    // An item that sorts after the loaded pages is not in the list.
+    if (firstId === undefined) return;
+    dispatch({ type: 'restoreItems', restoredIds: inListOrder });
+    if (isSheetOpen) setParams({ item: firstId }, { history: 'replace' });
+    else pendingFocusRef.current = { id: firstId };
   }
 
   function clearFilters() {
@@ -418,7 +423,9 @@ export function QueueScreen() {
     const pending = pendingFocusRef.current;
     if (pending === null) return;
     pendingFocusRef.current = null;
-    if (canMoveFocus()) focusItem(pending.id);
+    // Radix moves the focus from a toast that closes, such as after its Undo, to the list of toasts.
+    const focused = document.activeElement;
+    if (canMoveFocus() || toastListOf(focused) === focused) focusItem(pending.id);
   });
 
   // An undo from the empty queue: its optimistic response takes the empty-state heading away, with

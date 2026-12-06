@@ -234,6 +234,9 @@ function DateField({ label, param, value, error, onChange }: DateFieldProps) {
   return (
     <Field label={label} error={error} className="md:w-40">
       <Input
+        // With the default appearance, iOS Safari gives a date input a minimum width from the
+        // longest date, content-box sizing and its own padding, so it overflows its column.
+        className="appearance-none"
         type="date"
         min={MOD_LOG_MIN_DATE}
         max={MOD_LOG_MAX_DATE}

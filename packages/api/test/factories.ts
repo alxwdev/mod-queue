@@ -3,7 +3,7 @@ import type { Prisma } from '../src/generated/prisma/client';
 import { testPrisma } from './db';
 
 /** Default time of factory rows, so that no row depends on the wall clock. */
-export const FACTORY_DATE = new Date('2026-01-01T00:00:00.000Z');
+const FACTORY_DATE = new Date('2026-01-01T00:00:00.000Z');
 
 // Every test file has its own module registry, so a counter would restart in each file and
 // collide with rows that an earlier file left in the database.
