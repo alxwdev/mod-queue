@@ -97,6 +97,7 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - `bulk-perf.spec.ts` failed once in five runs: "100 reports" instead of "300 reports" after the bulk approve (B10). A later run of the E2E suite deletes `test-results/`, so copy the trace and `error-context.md` of a failure before the next run. In CI, `retries: 1` can hide it as flaky. (from 12.1)
 - A deployment URL of Vercel (`mod-queue-<hash>-alxwdevs-projects.vercel.app`) can be a production build and then uses the production database. The branch URL of a preview is `mod-queue-git-<branch>-alxwdevs-projects.vercel.app`. Before a script changes data on a "preview", check that its `/dev/ui` answers 200 (404 in production); in 12.2 a test approve went to production because of this. (from 12.2)
 - Lighthouse on a deployed URL: run `node <repo>/node_modules/@lhci/cli/src/cli.js collect --config=<scratch>/lighthouserc.json` from a scratch folder, with only `collect.url`, `numberOfRuns` and `settings` in the config. The repo's `lighthouserc.json` starts `next start` and uploads the reports to temporary public storage. The permission classifier of Claude Code blocks a `POST` to `/api/test/reset` on production; the owner sends it. (from 12.2)
+- `pnpm screenshots` (the README images) uses the last `pnpm build`, as the E2E tests do. It failed once in 21 runs: one test ran into the 30 s time-out, and the output was not kept. If it fails, save the whole output and `apps/web/test-results/` before the next run. (from 12.3)
 
 ## 2.4
 
@@ -386,3 +387,13 @@ What a later task must know or do. Each heading is the ID of the task that its n
 ## 12.3
 
 - The production numbers for the README are in `docs/quality.md`, "Production release": Lighthouse desktop and mobile (ranges of 3 runs) and the smoke checklist. Mobile performance is 0.72–0.85 (LCP 3.5–4.2 s under simulated slow 4G and a 4× CPU slowdown), desktop 0.99–1.00; say which preset each number is. The CI budgets and the 11.3 numbers are for the desktop preset on `next start`. (from 12.2)
+
+## 12.4
+
+- In `README.md`, "Key decisions" links each ADR number to `docs/plan/decisions.md` (owner's choice in 12.3): replace each link with the link to its ADR file. The section "How I built this with AI agents" has only one line with the links to `docs/plan/` and `docs/ai-log.md`: write the section there. (from 12.3)
+
+## 12.5
+
+- In `README.md`, the video is the text `**2-minute video** (coming soon)` in the line of links at the top: replace it with the link. (from 12.3)
+- Install recording tools only from their official source. The Microsoft Store has an app "ScreenToGif - Record your screen" (package `51872.ScreenToGif-Recordyourscreen`) from another publisher, with ads for a download, and the owner installed it first in 12.3. The real ScreenToGif is the winget package `NickeManarin.ScreenToGif` (its installer comes from the GitHub releases of `NickeManarin/ScreenToGif`); `screentogif.com` now redirects to the author's N-Studio (`nicke.tech`). (from 12.3)
+- ScreenToGif: Record moves the focus to its own window, so the keys do not reach the browser. Click into the page, move the pointer out of the frame and start with the global key of ScreenToGif (Options → Keyboard), or with a countdown before the start. The key overlay (Image → Key strokes in the Editor) works only for a recording of ScreenToGif's own Recorder. (from 12.3)
