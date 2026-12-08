@@ -119,18 +119,18 @@ The GraphQL API is a package of its own, mounted in the Next.js app as one route
 
 ### Key decisions
 
-| ADR                            | Decision                                                                                                       |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| [0001](docs/plan/decisions.md) | A pnpm workspaces monorepo (`apps/web`, `packages/api`, `packages/shared`), without Turborepo or Nx            |
-| [0002](docs/plan/decisions.md) | The GraphQL API is a framework-agnostic package, mounted in Next.js as `/api/graphql`; it also runs standalone |
-| [0003](docs/plan/decisions.md) | Schema-first SDL with GraphQL Codegen: types flow from the database to the components                          |
-| [0004](docs/plan/decisions.md) | State: the Apollo cache, the URL, a reducer and localStorage; no Redux                                         |
-| [0005](docs/plan/decisions.md) | The console data is loaded in the browser; the server renders shells and skeletons of a fixed size             |
-| [0006](docs/plan/decisions.md) | Optimistic moderation with batch-based undo and conflict detection in SQL                                      |
-| [0007](docs/plan/decisions.md) | Keyboard model: an ARIA listbox with roving tabindex, one shortcut registry, focus rules in a pure reducer     |
-| [0008](docs/plan/decisions.md) | Our own UI kit on Radix primitives and Tailwind tokens                                                         |
-| [0009](docs/plan/decisions.md) | Polling, not SSE or WebSockets, for live updates                                                               |
-| [0010](docs/plan/decisions.md) | A testing pyramid: pure functions, API integration on real Postgres, components, a few Playwright journeys     |
+| ADR                                                            | Decision                                                                                                       |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| [0001](docs/adr/0001-pnpm-workspaces-monorepo.md)              | A pnpm workspaces monorepo (`apps/web`, `packages/api`, `packages/shared`), without Turborepo or Nx            |
+| [0002](docs/adr/0002-graphql-api-package-mounted-in-nextjs.md) | The GraphQL API is a framework-agnostic package, mounted in Next.js as `/api/graphql`; it also runs standalone |
+| [0003](docs/adr/0003-schema-first-sdl-and-codegen.md)          | Schema-first SDL with GraphQL Codegen: types flow from the database to the components                          |
+| [0004](docs/adr/0004-state-without-redux.md)                   | State: the Apollo cache, the URL, a reducer and localStorage; no Redux                                         |
+| [0005](docs/adr/0005-console-data-fetched-in-the-browser.md)   | The console data is loaded in the browser; the server renders shells and skeletons of a fixed size             |
+| [0006](docs/adr/0006-optimistic-moderation-and-undo.md)        | Optimistic moderation with batch-based undo and conflict detection in SQL                                      |
+| [0007](docs/adr/0007-keyboard-model.md)                        | Keyboard model: an ARIA listbox with roving tabindex, one shortcut registry, focus rules in a pure reducer     |
+| [0008](docs/adr/0008-own-ui-kit-on-radix.md)                   | Our own UI kit on Radix primitives and Tailwind tokens                                                         |
+| [0009](docs/adr/0009-polling-for-live-updates.md)              | Polling, not SSE or WebSockets, for live updates                                                               |
+| [0010](docs/adr/0010-testing-pyramid.md)                       | A testing pyramid: pure functions, API integration on real Postgres, components, a few Playwright journeys     |
 
 ## State management
 
@@ -221,7 +221,21 @@ docs/              Architecture, quality, accessibility, AI log, plan
 
 ## How I built this with AI agents
 
-The plan in [`docs/plan/`](docs/plan/README.md) and the log of each task in [`docs/ai-log.md`](docs/ai-log.md).
+I built ModQueue with Claude Code, from a written plan: [`docs/plan/`](docs/plan/README.md) splits the work into 12 days and 57 tasks, each with its files, its tests and a "Done when" line.
+
+**Workflow.** Plan → one task per agent session → tests → my review → a manual check. The agent writes the code and its tests, runs `pnpm check`, checks the UI in a real browser and records the task in [`docs/ai-log.md`](docs/ai-log.md). I review the diff and try the change; the agent commits only after my approval.
+
+**Who did what.** The agent wrote the code, the tests and the docs, and ran the checks, also with NVDA. I answered the questions that the plan left open, set up the accounts, merged every pull request, tested on a real iPhone and recorded the GIF.
+
+**Guardrails.** The repo [`CLAUDE.md`](CLAUDE.md) (one task per session; no commit, push or merge without my approval), notes from a task to a later one, strict TypeScript with GraphQL types generated from the schema, and CI gates: lint, typecheck, tests with coverage gates, E2E tests with axe, Lighthouse.
+
+**Review caught agent mistakes**, for example:
+
+- 10.4: a Playwright test with a misspelled tag dropped out of the run, and the run stayed green. Now such a test fails.
+- 10.1: an Undo from a toast on the mod log did not show the row as Undone. Now an undo also refreshes the cached mod log.
+- 9.2: three tests clicked a button of a new toast at once and could fail on a slow computer. Now they wait for it.
+
+**Numbers.** 13 calendar days from task 1.1 (2026-11-24) to the production release (2026-12-06); 1,226 Jest and 29 Playwright tests; my review changed 7 of the 55 tasks from 1.1 to 12.3.
 
 ## Limitations and next steps
 
