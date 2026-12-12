@@ -95,6 +95,9 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - On the preview data (preset `full`), time-released items enter the queue while a script runs, so a queue count can grow by one between two reads. Compare counts read at the same time, or allow a few more. (from 12.1)
 - Real keys (`SendInput` with VK codes) follow the keyboard layout of the window: with the Ukrainian layout of this computer, `j` reaches the page as "о" with `code` `KeyJ`. Before an NVDA run, switch the test Chrome window to US (`WM_INPUTLANGCHANGEREQUEST` with `LoadKeyboardLayout('00000409')`), and record the keys that reach the page: a key that NVDA keeps for itself is then missing. (from 12.1)
 - `bulk-perf.spec.ts` failed once in five runs: "100 reports" instead of "300 reports" after the bulk approve (B10). A later run of the E2E suite deletes `test-results/`, so copy the trace and `error-context.md` of a failure before the next run. In CI, `retries: 1` can hide it as flaky. (from 12.1)
+- A deployment URL of Vercel (`mod-queue-<hash>-alxwdevs-projects.vercel.app`) can be a production build and then uses the production database. The branch URL of a preview is `mod-queue-git-<branch>-alxwdevs-projects.vercel.app`. Before a script changes data on a "preview", check that its `/dev/ui` answers 200 (404 in production); in 12.2 a test approve went to production because of this. (from 12.2)
+- Lighthouse on a deployed URL: run `node <repo>/node_modules/@lhci/cli/src/cli.js collect --config=<scratch>/lighthouserc.json` from a scratch folder, with only `collect.url`, `numberOfRuns` and `settings` in the config. The repo's `lighthouserc.json` starts `next start` and uploads the reports to temporary public storage. The permission classifier of Claude Code blocks a `POST` to `/api/test/reset` on production; the owner sends it. (from 12.2)
+- `pnpm screenshots` (the README images) uses the last `pnpm build`, as the E2E tests do. It failed once in 21 runs: one test ran into the 30 s time-out, and the output was not kept. If it fails, save the whole output and `apps/web/test-results/` before the next run. (from 12.3)
 
 ## 2.4
 
@@ -380,3 +383,17 @@ What a later task must know or do. Each heading is the ID of the task that its n
 - Sentry gets the Web Vitals only as measurements of the sampled page loads (`tracesSampleRate` 0.2 in production), so a few visits may show none. An ad blocker in the checking browser can block the requests to `*.ingest.sentry.io`: check with it turned off. (from 5.1)
 - In 12.1 the preview of `day-12-release` read the database of production (the same mod log rows and counts), which was the Neon branch `preview` of 5.1; `main` had no data. For the checklist line on the variables, check that `DATABASE_URL` and `DATABASE_URL_UNPOOLED` differ between Preview and Production; after the fix, make one action on a preview and see that the mod log of production does not get it. (from 12.1)
 - Fixed in 12.1 on 2026-12-03: Production has the strings of Neon branch `main`, Preview those of `preview`, and the two sites showed different data. The reset cron runs only on production, so the preview data is not reset: before a preview check, reset `preview` from its parent in Neon. A change of a database string in Vercel takes effect only after a redeploy, and a password reset in Neon breaks the old strings at once. (from 12.1)
+
+## 12.3
+
+- The production numbers for the README are in `docs/quality.md`, "Production release": Lighthouse desktop and mobile (ranges of 3 runs) and the smoke checklist. Mobile performance is 0.72–0.85 (LCP 3.5–4.2 s under simulated slow 4G and a 4× CPU slowdown), desktop 0.99–1.00; say which preset each number is. The CI budgets and the 11.3 numbers are for the desktop preset on `next start`. (from 12.2)
+
+## 12.4
+
+- In `README.md`, "Key decisions" links each ADR number to `docs/plan/decisions.md` (owner's choice in 12.3): replace each link with the link to its ADR file. The section "How I built this with AI agents" has only one line with the links to `docs/plan/` and `docs/ai-log.md`: write the section there. (from 12.3)
+
+## 12.5
+
+- In `README.md`, the video is the text `**2-minute video** (coming soon)` in the line of links at the top: replace it with the link. (from 12.3)
+- Install recording tools only from their official source. The Microsoft Store has an app "ScreenToGif - Record your screen" (package `51872.ScreenToGif-Recordyourscreen`) from another publisher, with ads for a download, and the owner installed it first in 12.3. The real ScreenToGif is the winget package `NickeManarin.ScreenToGif` (its installer comes from the GitHub releases of `NickeManarin/ScreenToGif`); `screentogif.com` now redirects to the author's N-Studio (`nicke.tech`). (from 12.3)
+- ScreenToGif: Record moves the focus to its own window, so the keys do not reach the browser. Click into the page, move the pointer out of the frame and start with the global key of ScreenToGif (Options → Keyboard), or with a countdown before the start. The key overlay (Image → Key strokes in the Editor) works only for a recording of ScreenToGif's own Recorder. (from 12.3)
