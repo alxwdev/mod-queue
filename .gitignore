@@ -14,3 +14,4 @@ test-results
 apps/web/src/gql
 apps/web/next-env.d.ts
 packages/api/src/generated
+temp

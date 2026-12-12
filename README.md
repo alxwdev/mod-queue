@@ -2,7 +2,11 @@
 
 A keyboard-first console for community moderators: work through 10,000+ reported posts and comments with one key per decision.
 
-**[Live demo](https://mod-queue.vercel.app)** (synthetic data, reset every day at 05:00 UTC) · **2-minute video** (coming soon) · **[Implementation plan](docs/plan/README.md)**
+**[Live demo](https://mod-queue.vercel.app)** (synthetic data, reset every day at 05:00 UTC) · **[2-minute video](https://youtu.be/DhdIKlh9KvM)** (no sound, with captions) · **[Implementation plan](docs/plan/README.md)**
+
+<p>
+  <a href="https://youtu.be/DhdIKlh9KvM"><img src="docs/images/video-thumbnail.png" width="480" alt="Watch the 2-minute video on YouTube"></a>
+</p>
 
 ![Keyboard triage in ModQueue, with the keys shown: j moves to the next report, a approves it, z brings it back, r opens the remove dialog, the down arrow chooses the reason Off-topic, Ctrl + Enter removes the report, and z brings it back again](docs/images/keyboard-triage.gif)
 
