@@ -1,0 +1,45 @@
+name: Demo heal
+
+# The demo API is open, so anyone can empty the queue. Vercel Cron runs only once a day on the
+# Hobby plan (the reset at 05:00 UTC), so this job checks the live demo every hour and calls the
+# same reset when the queue has fewer than MIN_PENDING visible items. It skips hour 5, when the
+# Vercel reset can run (its time can move by up to 59 minutes).
+# Needs the repository secret CRON_SECRET, with the same value as in Vercel. GitHub turns off the
+# schedule of a public repo after 60 days without activity; turn it on again in the Actions tab.
+on:
+  schedule:
+    - cron: '23 0-4,6-23 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+
+permissions: {}
+
+jobs:
+  heal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DEMO_URL: https://mod-queue.vercel.app
+      # A reset makes 10,500 visible items, and more come in during the day.
+      MIN_PENDING: 10000
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Reset the demo data if the queue was emptied
+        run: |
+          body=$(curl --fail --silent --show-error --max-time 30 \
+            -H 'content-type: application/json' \
+            -d '{"query":"query DemoHealCheck { queueHealth { summary { pendingCount } } }"}' \
+            "$DEMO_URL/api/graphql")
+          count=$(grep -o '"pendingCount":[0-9]*' <<<"$body" | cut -d: -f2)
+          if [[ -z "$count" ]]; then
+            echo "::error::The API answer has no pending count: $body"
+            exit 1
+          fi
+          echo "Visible pending items: $count (minimum $MIN_PENDING)."
+          if (( count >= MIN_PENDING )); then exit 0; fi
+          echo "Resetting the demo data."
+          curl --fail --silent --show-error --max-time 120 \
+            -H "authorization: Bearer $CRON_SECRET" \
+            "$DEMO_URL/api/cron/reset-demo"

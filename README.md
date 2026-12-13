@@ -219,7 +219,7 @@ docs/              Architecture, quality, accessibility, AI log, plan
 
 - **Vercel** builds `apps/web` from `main` (production) and from each pull request (preview). The build command applies the Prisma migrations first (`prisma migrate deploy`).
 - **Neon** hosts PostgreSQL 17: the branch `main` for production, the branch `preview` for the previews.
-- **Vercel Cron** calls `/api/cron/reset-demo` every day at 05:00 UTC, which reseeds the demo data.
+- **Vercel Cron** calls `/api/cron/reset-demo` every day at 05:00 UTC, which reseeds the demo data. On the free plan a cron job runs only once a day, so a scheduled GitHub Actions job checks the demo every hour and calls the same route when fewer than 10,000 reports are pending.
 - **Sentry** gets the errors of the browser and the server, with source maps, and the Web Vitals.
 - **GitHub Actions** runs the checks, the E2E tests and Lighthouse CI on every pull request.
 
@@ -244,7 +244,7 @@ I built ModQueue with Claude Code, from a written plan: [`docs/plan/`](docs/plan
 ## Limitations and next steps
 
 - No sign-in: a moderator switcher in the header stands in for accounts (N15).
-- The demo API is open: anyone can act as any moderator and change the demo data until the daily reset at 05:00 UTC; a rate limit on mutations is the next step (N8).
+- The demo API is open: anyone can act as any moderator and change the demo data. Each hour a GitHub Actions job resets the demo when fewer than 10,000 reports are pending; other changes, such as edited removal reasons, last until the daily reset at 05:00 UTC. There is no rate limit on mutations yet (N8).
 - No live updates: new reports and actions of other moderators appear after a reload (N1).
 - A light theme only (N2); no bulk selection on a phone (N4).
 - Mobile Lighthouse performance is 0.72–0.85 (LCP 3.5–4.2 s under simulated slow 4G); first-load JS can shrink (N16).
