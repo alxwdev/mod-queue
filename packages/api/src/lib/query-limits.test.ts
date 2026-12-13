@@ -65,6 +65,28 @@ describe('depthLimitRule', () => {
 
     expect(errorsOf(query, depthLimitRule(4))).toEqual([]);
   });
+
+  // A walk per spread doubles with each link of such a chain: on 2026-12-13, 20 links took 1.2 s,
+  // and 26 links, a query of less than 1 KB, would take more than a minute.
+  it('walks each fragment once, also when every fragment of a chain spreads the next one twice', () => {
+    const links = 22;
+    const chain = Array.from(
+      { length: links },
+      (_, index) => `fragment F${index} on Query { ...F${index + 1} ...F${index + 1} }`,
+    );
+    const query = [
+      '{ ...F0 }',
+      ...chain,
+      `fragment F${links} on Query { post(id: "1") { author { id } } }`,
+    ].join('\n');
+
+    const start = performance.now();
+    const errors = errorsOf(query, depthLimitRule(2));
+
+    // One walk per fragment takes well under 1 ms here; one walk per spread takes seconds.
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(errors).toEqual(['The query is 3 levels deep; the limit is 2.']);
+  });
 });
 
 describe('aliasLimitRule', () => {
