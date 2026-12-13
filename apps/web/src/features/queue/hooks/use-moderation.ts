@@ -38,6 +38,7 @@ import type {
   UndoModerationMutation,
 } from '@/gql/graphql';
 import { formatCount } from '@/lib/format/number';
+import { useLayoutMode } from '@/lib/hooks/use-layout-mode';
 
 type ModerationPayload = ModerationPayloadFieldsFragment;
 
@@ -218,7 +219,8 @@ type ModerationContext = {
   client: ApolloClient;
   toast: ReturnType<typeof useToast>;
   undoStack: Pick<ReturnType<typeof useUndoStack>, 'push' | 'take'>;
-  shortcutsEnabled: boolean;
+  /** Whether the success toast names the Z key: single-key shortcuts are on, and not on a phone. */
+  undoKeyHint: boolean;
   /** A ref: an undo from an older toast must restore into the list on screen now. */
   queueVariables: { readonly current: QueueQueryVariables };
   /** A ref, as `queueVariables`. */
@@ -309,7 +311,7 @@ async function runCommand(context: ModerationContext, command: Command): Promise
     context.undoStack.push({ batchId, items, label });
     toast.show({
       title: label,
-      description: context.shortcutsEnabled ? 'Press Z to undo.' : 'Select Undo to revert.',
+      description: context.undoKeyHint ? 'Press Z to undo.' : 'Select Undo to revert.',
       variant: 'success',
       action: { label: 'Undo', onClick: () => undoBatch(context, batchId) },
     });
@@ -346,6 +348,10 @@ export function useModeration({
   const client = useApolloClient();
   const toast = useToast();
   const { shortcutsEnabled } = useSettings();
+  // A phone has no Z key (B8). The layout, not the pointer: a tablet with a touch screen can
+  // have a keyboard, and the item sheet takes the keys there.
+  const isPhone = useLayoutMode() === 'phone';
+  const undoKeyHint = shortcutsEnabled && !isPhone;
   const { canUndo, push, pop, take } = useUndoStack();
 
   const queueVariablesRef = useRef(queueVariables);
@@ -362,7 +368,7 @@ export function useModeration({
       client,
       toast,
       undoStack: { push, take },
-      shortcutsEnabled,
+      undoKeyHint,
       queueVariables: queueVariablesRef,
       onToastUndo: onToastUndoRef,
     };
@@ -387,5 +393,5 @@ export function useModeration({
       },
       canUndo,
     };
-  }, [client, toast, push, pop, take, shortcutsEnabled, canUndo]);
+  }, [client, toast, push, pop, take, undoKeyHint, canUndo]);
 }

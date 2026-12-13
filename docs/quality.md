@@ -187,6 +187,8 @@ The change of the database variables (2026-12-03) took production down for about
 | moderate | GHSA-c859-jr93-m5j4 | `minimatch` 10.2.6 (same path)                                             | As above.                                                                                                                                                                                                                                                                                                                                                                            |
 | moderate | GHSA-qxr8-q827-836c | `glob` 13.0.7 (`@sentry/nextjs` → `@sentry/bundler-plugins`)               | As above.                                                                                                                                                                                                                                                                                                                                                                            |
 
+**Second run (2026-12-13).** The same command finds one issue that the first run did not show: moderate GHSA-c6wh-w8c3-cv3g in `glob` 13.0.7 on the same Sentry path (fixed in 14.0.6). Not fixed, for the same reason: the plugin runs only in the build. The other five issues are as in the table.
+
 ## Production release (task 12.2, 2026-12-06)
 
 **Setup.** Production (https://mod-queue.vercel.app) after the merge of pull request #11 (`day-12-release`, merge commit `1568563`). The owner checked Vercel and Sentry. The agent checked the routes, the headers and the data with `curl` and GraphQL, and ran Lighthouse, from the owner's Windows 11 computer, 20:34–21:17 UTC.

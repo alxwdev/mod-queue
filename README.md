@@ -4,6 +4,8 @@ A keyboard-first console for community moderators: work through 10,000+ reported
 
 **[Live demo](https://mod-queue.vercel.app)** (synthetic data, reset every day at 05:00 UTC) · **[2-minute video](https://youtu.be/DhdIKlh9KvM)** (no sound, with captions) · **[Implementation plan](docs/plan/README.md)**
 
+**For reviewers:** start with [`docs/architecture.md`](docs/architecture.md), the [ADRs](docs/adr/) and [`docs/quality.md`](docs/quality.md).
+
 <p>
   <a href="https://youtu.be/DhdIKlh9KvM"><img src="docs/images/video-thumbnail.png" width="480" alt="Watch the 2-minute video on YouTube"></a>
 </p>
@@ -181,7 +183,7 @@ Redux or Zustand would keep a second copy of the server data next to the Apollo 
 | Performance     | Lighthouse CI, Event Timing          | Scores, LCP, CLS and script size of each screen; the INP of a bulk action                       |
 | Manual          | NVDA, Narrator, browsers             | The accessibility audit and the bug bash before the release                                     |
 
-The suite has 1,236 Jest tests (`shared` 112, `api` 195, `web` 929) and 30 Playwright tests in 11 files. Web tests use MSW, never a mocked Apollo client; API tests use a real Postgres, never a mocked Prisma; E2E tests reset a seeded database before each test. CI runs format, lint, typecheck and the tests with coverage gates, then the E2E tests and Lighthouse on a production build.
+The suite has 1,237 Jest tests (`shared` 112, `api` 195, `web` 930) and 30 Playwright tests in 11 files. Web tests use MSW, never a mocked Apollo client; API tests use a real Postgres, never a mocked Prisma; E2E tests reset a seeded database before each test. CI runs format, lint, typecheck and the tests with coverage gates, then the E2E tests and Lighthouse on a production build.
 
 ## Run locally
 
@@ -225,7 +227,7 @@ docs/              Architecture, quality, accessibility, AI log, plan
 
 ## How I built this with AI agents
 
-I built ModQueue with Claude Code, from a written plan: [`docs/plan/`](docs/plan/README.md) splits the work into 12 days and 57 tasks, each with its files, its tests and a "Done when" line.
+I built ModQueue with Claude Code, from a written plan: [`docs/plan/`](docs/plan/README.md) splits the work into 57 tasks over 12 planned days, each with its files, its tests and a "Done when" line.
 
 **Workflow.** Plan → one task per agent session → tests → my review → a manual check. The agent writes the code and its tests, runs `pnpm check`, checks the UI in a real browser and records the task in [`docs/ai-log.md`](docs/ai-log.md). I review the diff and try the change; the agent commits only after my approval.
 
@@ -239,7 +241,7 @@ I built ModQueue with Claude Code, from a written plan: [`docs/plan/`](docs/plan
 - 10.1: an Undo from a toast on the mod log did not show the row as Undone. Now an undo also refreshes the cached mod log.
 - 9.2: three tests clicked a button of a new toast at once and could fail on a slow computer. Now they wait for it.
 
-**Numbers.** 13 calendar days from task 1.1 (2026-11-24) to the production release (2026-12-06); 1,226 Jest and 29 Playwright tests; my review changed 7 of the 55 tasks from 1.1 to 12.3.
+**Numbers.** 13 calendar days from task 1.1 (2026-11-24) to the production release (2026-12-06). At the release the suite had 1,226 Jest and 29 Playwright tests. My review changed 7 of the 55 tasks from 1.1 to 12.3; the count leaves out the last two, 12.4 (this section) and 12.5 (the video).
 
 ## Limitations and next steps
 
@@ -248,7 +250,7 @@ I built ModQueue with Claude Code, from a written plan: [`docs/plan/`](docs/plan
 - No live updates: new reports and actions of other moderators appear after a reload (N1).
 - A light theme only (N2); no bulk selection on a phone (N4).
 - Mobile Lighthouse performance is 0.72–0.85 (LCP 3.5–4.2 s under simulated slow 4G); first-load JS can shrink (N16).
-- The queue gets slower after about 4,600 loaded items (B1); the other known bugs are B2–B11.
+- The queue gets slower after about 4,600 loaded items (B1); the other known bugs are B2–B7 and B9–B11.
 
 The ordered list of the next steps is the [backlog](docs/plan/backlog.md).
 

@@ -16,9 +16,14 @@ import { buildModLogPage } from '@/test/fixtures/mod-log';
 import { buildQueuePage } from '@/test/fixtures/queue';
 import { buildQueuePendingCount } from '@/test/fixtures/queue-health';
 import { server } from '@/test/msw/server';
+import { mockViewport } from '@/test/viewport';
 import { useModeration } from './use-moderation';
 
 const api = graphql.link('/api/graphql');
+
+const PHONE_PX = 375;
+
+let viewport: ReturnType<typeof mockViewport> | undefined;
 
 const variables = toQueueVariables(QUEUE_SEARCH_PARAMS_DEFAULTS);
 
@@ -173,6 +178,8 @@ function toastWith(title: string) {
 describe('useModeration', () => {
   afterEach(() => {
     window.localStorage.clear();
+    viewport?.restore();
+    viewport = undefined;
   });
 
   it('takes an approved item out of the queue before the response', async () => {
@@ -214,6 +221,16 @@ describe('useModeration', () => {
 
   it('tells how to undo without the keyboard while single-key shortcuts are off', async () => {
     window.localStorage.setItem('modqueue:settings', JSON.stringify({ shortcutsEnabled: false }));
+    serve();
+    const { result } = await renderLoaded();
+
+    await run(() => result.current.moderation.approve(['content-00002']));
+
+    expect(toastWith('Approved')).toHaveTextContent('Select Undo to revert.');
+  });
+
+  it('tells how to undo without the keyboard on a phone, which has no Z key (B8)', async () => {
+    viewport = mockViewport(PHONE_PX);
     serve();
     const { result } = await renderLoaded();
 
