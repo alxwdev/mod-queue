@@ -33,3 +33,27 @@ test.describe('icon', { tag: ['@desktop', '@no-tablet', '@no-phone'] }, () => {
     expect(response.headers()['content-type']).toContain('image/svg+xml');
   });
 });
+
+test.describe('link preview', { tag: ['@desktop', '@no-tablet', '@no-phone'] }, () => {
+  // Chats and social sites build the card of a shared link from these tags.
+  test('the page has Open Graph and Twitter tags with an image that loads', async ({
+    page,
+    request,
+  }) => {
+    await page.goto('/queue');
+
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /ModQueue/);
+    await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', /.+/);
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+      'content',
+      'summary_large_image',
+    );
+    const image = page.locator('meta[property="og:image"]');
+    await expect(image).toHaveAttribute('content', /\/opengraph-image/);
+    // The URL has the production host of metadataBase; the test server serves the same path.
+    const url = new URL((await image.getAttribute('content')) ?? '');
+    const response = await request.get(url.pathname + url.search);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('image/png');
+  });
+});

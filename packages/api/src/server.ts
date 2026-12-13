@@ -3,6 +3,7 @@ import { ApolloServerPluginLandingPageDisabled } from '@apollo/server/plugin/dis
 import { ApolloServerPluginLandingPageLocalDefault } from '@apollo/server/plugin/landingPage/default';
 import type { GraphQLContext } from './context';
 import type { ErrorCode } from './errors';
+import { aliasLimitRule, depthLimitRule } from './lib/query-limits';
 import { resolvers } from './resolvers';
 import { typeDefs } from './schema';
 
@@ -16,6 +17,12 @@ export interface CreateApolloServerOptions {
 }
 
 const INTERNAL_SERVER_ERROR: ErrorCode = 'INTERNAL_SERVER_ERROR';
+
+// The schema has cycles (content → author → history → content), so one deep query or many
+// aliases could make the server load a great many rows. The deepest operation of the app has
+// 5 levels and no aliases (measured on 2026-12-12).
+const MAX_QUERY_DEPTH = 8;
+const MAX_ALIASES = 5;
 
 // Every error that the API or Apollo throws on purpose (bad input, not found, a failed
 // validation) has a code. An error without a code, or with INTERNAL_SERVER_ERROR, is a bug or an
@@ -55,7 +62,9 @@ export function createApolloServer({
   return new ApolloServer<GraphQLContext>({
     typeDefs,
     resolvers,
+    // The SDL is public in this repo, so turning introspection off would hide nothing.
     introspection: true,
+    validationRules: [depthLimitRule(MAX_QUERY_DEPTH), aliasLimitRule(MAX_ALIASES)],
     plugins: [
       isProduction
         ? ApolloServerPluginLandingPageDisabled()

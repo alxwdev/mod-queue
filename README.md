@@ -12,7 +12,7 @@ A keyboard-first console for community moderators: work through 10,000+ reported
 
 ## Why this project
 
-The moderators of a large community handle thousands of reports a day, and a tool that needs the mouse for every decision makes that work slow. ModQueue is a data-heavy internal tool built around the keyboard: it shows a report and its context side by side, takes each decision with one key and moves on at once, and every action can be undone. The same flow also works with a screen reader and on a tablet or a phone. All data is synthetic.
+The moderators of a large community handle thousands of reports a day, and a tool that needs the mouse for every decision makes that work slow. ModQueue is a data-heavy internal tool built around the keyboard: it shows a report and its context side by side, takes each decision with one key and moves on at once, and every action can be undone while the queue screen is open. The same flow also works with a screen reader and on a tablet or a phone. All data is synthetic.
 
 ## Features
 
@@ -60,15 +60,15 @@ The moderators of a large community handle thousands of reports a day, and a too
 
 Measured numbers; [`docs/quality.md`](docs/quality.md) has the setup of each measurement and the numbers per screen. Lighthouse ran on production on 2026-12-06 (task 12.2), the INP and coverage measurements on 2026-12-01 and 2026-12-02 (tasks 11.3 and 11.4).
 
-| Metric              | Result                                                                                                                                                   | How it is measured                                                                                                                                                                                                                             |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lighthouse, desktop | Performance 0.99–1.00, accessibility 1.00, best practices 1.00 on all four screens                                                                       | Production, the `desktop` preset, 3 runs per screen (Lighthouse 13.6.0). CI runs the same preset on a production build, with a gate of 0.95 and script budgets of 480 KB (620 KB for `/health`)                                                |
-| Lighthouse, mobile  | Performance 0.72–0.85, accessibility 1.00, best practices 1.00                                                                                           | Production, the Lighthouse defaults: a phone screen, simulated slow 4G and a 4× CPU slowdown. No budget                                                                                                                                        |
-| LCP                 | 795–987 ms on desktop, 3.5–4.2 s on mobile                                                                                                               | The Lighthouse runs above                                                                                                                                                                                                                      |
-| CLS                 | 0 in every run                                                                                                                                           | The Lighthouse runs above                                                                                                                                                                                                                      |
-| INP                 | 48 ms for `a` on 200 selected items (the limit is 200 ms); holding `j`: median 16 ms, 48 ms with a 4× CPU slowdown                                       | Event Timing in Chromium on a production build: `bulk-perf.spec.ts` (3 runs), and `j` held for 12 to 30 auto-repeats                                                                                                                           |
-| axe                 | No violations of the WCAG 2.2 A and AA rules                                                                                                             | `jest-axe` in the component tests and `@axe-core/playwright` in every E2E spec (with `target-size`): a violation fails CI. The manual audit with NVDA, Narrator, zoom and forced colors is in [`docs/accessibility.md`](docs/accessibility.md) |
-| Line coverage       | `shared` 100 %, `api` 88.35 %, `web` 96.49 % of all files. The gated folders: services 98.84 %, API `lib` 97.67 %, each web hook and utility 99.14–100 % | `pnpm test:coverage`; CI fails when a gated folder or file is below 80 %                                                                                                                                                                       |
+| Metric              | Result                                                                                                                                                   | How it is measured                                                                                                                                                                                                                                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Lighthouse, desktop | Performance 0.99–1.00, accessibility 1.00, best practices 1.00 on all four screens                                                                       | Production, the `desktop` preset, 3 runs per screen (Lighthouse 13.6.0). CI runs the same preset on a production build, with a gate of 0.95 and script budgets of 480 KB (620 KB for `/health`)                                                                                                                    |
+| Lighthouse, mobile  | Performance 0.72–0.85, accessibility 1.00, best practices 1.00                                                                                           | Production, the Lighthouse defaults: a phone screen, simulated slow 4G and a 4× CPU slowdown. No budget                                                                                                                                                                                                            |
+| LCP                 | 795–987 ms on desktop, 3.5–4.2 s on mobile                                                                                                               | The Lighthouse runs above                                                                                                                                                                                                                                                                                          |
+| CLS                 | 0 in every run                                                                                                                                           | The Lighthouse runs above                                                                                                                                                                                                                                                                                          |
+| INP                 | 48 ms for `a` on 200 selected items (the limit is 200 ms); holding `j`: median 16 ms, 48 ms with a 4× CPU slowdown                                       | Event Timing in Chromium on a production build: `bulk-perf.spec.ts` (3 runs), and `j` held for 12 to 30 auto-repeats                                                                                                                                                                                               |
+| axe                 | No violations of the WCAG 2.2 A and AA rules                                                                                                             | `jest-axe` in the component tests and `@axe-core/playwright` in the E2E specs, except the zoom, forced-colors, text-spacing and performance checks (with `target-size`): a violation fails CI. The manual audit with NVDA, Narrator, zoom and forced colors is in [`docs/accessibility.md`](docs/accessibility.md) |
+| Line coverage       | `shared` 100 %, `api` 88.35 %, `web` 96.49 % of all files. The gated folders: services 98.84 %, API `lib` 97.67 %, each web hook and utility 99.14–100 % | `pnpm test:coverage`; CI fails when a gated folder or file is below 80 %                                                                                                                                                                                                                                           |
 
 ## Architecture
 
@@ -106,20 +106,20 @@ The GraphQL API is a package of its own, mounted in the Next.js app as one route
 
 ## Tech stack
 
-| Part                                   | Why                                                                        |
-| -------------------------------------- | -------------------------------------------------------------------------- |
-| Next.js 16 (App Router), React 19      | Static shells, route handlers for the API and the cron job, one deployment |
-| TypeScript (strict)                    | One type system from the database to the components                        |
-| Apollo Client 4                        | A normalized cache for optimistic updates, undo and cursor pagination      |
-| Apollo Server 5, GraphQL Codegen       | A schema-first API with typed resolvers and typed documents                |
-| Prisma 7, PostgreSQL 17                | Typed queries, and raw SQL where the conflict guard needs it               |
-| Radix UI, Tailwind CSS 4, `cva`        | Accessible behaviour from Radix, the look from our own tokens              |
-| TanStack Virtual, TanStack Table       | 10,000+ rows with at most 27 in the DOM; the mod log table                 |
-| React Hook Form, Zod                   | One schema for the remove and ban forms and for the API                    |
-| Recharts 3                             | Charts with a keyboard layer, code-split to the health screen              |
-| Jest, Testing Library, MSW, Playwright | Tests at every level, with axe in the component and E2E tests              |
-| Sentry, Lighthouse CI                  | Errors and Web Vitals in production; performance budgets in CI             |
-| Vercel, Neon, GitHub Actions           | Free tiers: hosting, Postgres with a branch for previews, CI               |
+| Part                                   | Why                                                                                    |
+| -------------------------------------- | -------------------------------------------------------------------------------------- |
+| Next.js 16 (App Router), React 19      | Static shells, route handlers for the API and the cron job, one deployment             |
+| TypeScript (strict)                    | One type system from the database to the components                                    |
+| Apollo Client 4                        | A normalized cache for optimistic updates, undo and cursor pagination                  |
+| Apollo Server 5, GraphQL Codegen       | A schema-first API with typed resolvers and typed documents                            |
+| Prisma 7, PostgreSQL 17                | Typed queries; raw SQL for the conflict guard and the health statistics                |
+| Radix UI, Tailwind CSS 4, `cva`        | Accessible behaviour from Radix, the look from our own tokens                          |
+| TanStack Virtual, TanStack Table       | 10,000+ rows, only about 27 of them in the DOM; the mod log table                      |
+| React Hook Form, Zod                   | Shared schemas for the remove and ban forms and the API; the forms add stricter checks |
+| Recharts 3                             | Charts with a keyboard layer, code-split to the health screen                          |
+| Jest, Testing Library, MSW, Playwright | Tests at every level, with axe in the component and E2E tests                          |
+| Sentry, Lighthouse CI                  | Errors and Web Vitals in production; performance budgets in CI                         |
+| Vercel, Neon, GitHub Actions           | Free tiers: hosting, Postgres with a branch for previews, CI                           |
 
 ### Key decisions
 
@@ -163,7 +163,7 @@ Redux or Zustand would keep a second copy of the server data next to the Apollo 
 
 **Performance**
 
-- The queue list is virtualized: at most 27 rows are in the DOM, whatever the size of the queue.
+- The queue list is virtualized: only the visible rows and 8 more above and below them are in the DOM (27 at 1280 × 800), whatever the size of the queue.
 - An action changes the cache at once: one mutation and one cache transaction also for 200 items.
 - Holding `j` renders 50 components per press: the two rows that change, the preview and their parents (193 before the toolbar was memoized).
 - The moderation dialog loads when the browser is idle; Recharts is only in the chunks of the health screen.
@@ -181,7 +181,7 @@ Redux or Zustand would keep a second copy of the server data next to the Apollo 
 | Performance     | Lighthouse CI, Event Timing          | Scores, LCP, CLS and script size of each screen; the INP of a bulk action                       |
 | Manual          | NVDA, Narrator, browsers             | The accessibility audit and the bug bash before the release                                     |
 
-The suite has 1,226 Jest tests (`shared` 112, `api` 185, `web` 929) and 29 Playwright tests in 11 files. Web tests use MSW, never a mocked Apollo client; API tests use a real Postgres, never a mocked Prisma; E2E tests reset a seeded database before each test. CI runs format, lint, typecheck and the tests with coverage gates, then the E2E tests and Lighthouse on a production build.
+The suite has 1,236 Jest tests (`shared` 112, `api` 195, `web` 929) and 30 Playwright tests in 11 files. Web tests use MSW, never a mocked Apollo client; API tests use a real Postgres, never a mocked Prisma; E2E tests reset a seeded database before each test. CI runs format, lint, typecheck and the tests with coverage gates, then the E2E tests and Lighthouse on a production build.
 
 ## Run locally
 
@@ -244,10 +244,11 @@ I built ModQueue with Claude Code, from a written plan: [`docs/plan/`](docs/plan
 ## Limitations and next steps
 
 - No sign-in: a moderator switcher in the header stands in for accounts (N15).
+- The demo API is open: anyone can act as any moderator and change the demo data until the daily reset at 05:00 UTC; a rate limit on mutations is the next step (N8).
 - No live updates: new reports and actions of other moderators appear after a reload (N1).
 - A light theme only (N2); no bulk selection on a phone (N4).
 - Mobile Lighthouse performance is 0.72–0.85 (LCP 3.5–4.2 s under simulated slow 4G); first-load JS can shrink (N16).
-- The queue gets slower after about 4,600 loaded items (B1); the other known bugs are B2–B10.
+- The queue gets slower after about 4,600 loaded items (B1); the other known bugs are B2–B11.
 
 The ordered list of the next steps is the [backlog](docs/plan/backlog.md).
 

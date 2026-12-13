@@ -1,7 +1,8 @@
 # 0007. Keyboard model: a listbox, one shortcut registry, focus rules in a reducer
 
 - Status: Accepted
-- Date: 2026-11-13
+- Decided: 2026-11-13 ([decisions.md](../plan/decisions.md))
+- Written: 2026-12-08, after the release; it also records what the implementation showed.
 
 ## Context
 

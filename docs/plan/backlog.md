@@ -11,7 +11,7 @@ Take items in this order, only when the day's Must tasks meet their Definition o
 | N5 | Playwright visual regression: screenshots of 4 screens × 3 viewports, committed baselines. | 1.5 h | 11.2 | Runs in CI |
 | N6 | Storybook for `components/ui`, deployed as a static site. | 3 h | 4.2 | Public Storybook link in the README |
 | N7 | Standalone API: Dockerfile for `@modqueue/api` + a compose service. | 1.5 h | 2.5 | `docker compose up` serves Sandbox |
-| N8 | GraphQL hardening: depth limit (8), alias limit, simple rate limit on mutations. | 1.5 h | 2.5 | Integration tests |
+| N8 | GraphQL hardening: depth limit (8), alias limit, simple rate limit on mutations. The depth limit (8) and the alias limit (5) are done (review fixes, 2026-12-12, `packages/api/src/lib/query-limits.ts`); the rate limit is open. | 1.5 h | 2.5 | Integration tests |
 | N9 | Neon branch per preview deployment through the Vercel–Neon integration. | 1 h | 5.1 | Each PR has its own database |
 | N10 | Density A/B test (compact vs comfortable) through `useFlag()`, without flicker, measured by time to action. | 3 h | 7.2 | Variant stored and visible in Health |
 | N11 | Analytics: client events + Web Vitals stored in Postgres, with a metrics panel. | 3 h | 10.2 | Panel shows real data |
