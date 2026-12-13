@@ -278,7 +278,10 @@ export function QueueScreen() {
     // The promise never rejects; the hook shows the toasts.
     void moderation.undoLast().then((result) => {
       leavesEmptyStateRef.current = false;
-      if (result?.ok) focusRestored(result.restoredIds, focused);
+      // An empty stack, for example after a moderator switch (B7). Not a toast: in the item sheet,
+      // a toast would take the next Esc (B11).
+      if (result === null) announce('Nothing to undo.');
+      else if (result.ok) focusRestored(result.restoredIds, focused);
     });
   }
 

@@ -280,6 +280,16 @@ describe('QueueScreen keyboard', () => {
     expect(rowOf(2)).toBeInTheDocument();
   });
 
+  it('z with nothing to undo says so (B7)', async () => {
+    const recorded = recordOperations();
+    const { user } = await renderScreen();
+
+    await user.keyboard('z');
+
+    expect(await screen.findByText('Nothing to undo.')).toHaveAttribute('role', 'status');
+    expect(recorded.variablesOf('UndoModeration')).toEqual([]);
+  });
+
   it('with single-key shortcuts off, ignores j and x, and the listbox keys still work', async () => {
     window.localStorage.setItem('modqueue:settings', JSON.stringify({ shortcutsEnabled: false }));
     const { user } = await renderScreen();

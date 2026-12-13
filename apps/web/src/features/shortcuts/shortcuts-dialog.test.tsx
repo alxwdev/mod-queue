@@ -81,7 +81,7 @@ describe('ShortcutsDialog', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('lists the shortcuts of the registry by group, with the notes about the targets and NVDA', async () => {
+  it('lists the shortcuts of the registry by group, with the notes about the targets and screen readers', async () => {
     const user = userEvent.setup();
     await renderShell();
 
@@ -91,8 +91,9 @@ describe('ShortcutsDialog', () => {
     expect(dialog).toHaveAccessibleDescription(
       'Actions apply to the selected items, or to the current item when nothing is selected.',
     );
+    // Narrator scan mode keeps letters such as `b` (B2).
     expect(within(dialog).getByRole('switch')).toHaveAccessibleDescription(
-      'With NVDA, if the single keys do nothing, press NVDA + Space.',
+      'If the single keys do nothing, press NVDA + Space with NVDA, or Narrator + Space with Narrator.',
     );
     const tables = within(dialog).getAllByRole('table');
     expect(tables).toHaveLength(4);

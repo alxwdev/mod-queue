@@ -546,7 +546,7 @@ describe('ModLogScreen: filters', () => {
       expect(requests.at(-1)).toMatchObject({ filter: { moderatorUsernames: ['mod_birch'] } }),
     );
 
-    await user.selectOptions(moderatorSelect(), 'All moderators');
+    await user.selectOptions(moderatorSelect(), 'All');
     await followAddress('', rerender);
     expect(await screen.findByText('120 actions')).toBeInTheDocument();
   });

@@ -53,6 +53,58 @@ async function rowHeights(page: Page): Promise<number[]> {
   return [...new Set(heights)];
 }
 
+/** How far the shown text of a `Select` runs into its chevron, in px: 0 or less when it fits. */
+function textOverrun(select: Locator): Promise<number> {
+  return select.evaluate((element) => {
+    if (!(element instanceof HTMLSelectElement)) throw new Error('Not a select.');
+    const style = getComputedStyle(element);
+    // A select gives no width of its text: a span with the same font measures it.
+    const probe = document.createElement('span');
+    probe.textContent = element.selectedOptions[0]?.textContent ?? '';
+    probe.style.cssText = `position: absolute; white-space: pre; font: ${style.font}; letter-spacing: ${style.letterSpacing}; word-spacing: ${style.wordSpacing}`;
+    document.body.append(probe);
+    const textWidth = probe.getBoundingClientRect().width;
+    probe.remove();
+    const chevron = element.parentElement?.querySelector('svg');
+    if (!chevron) throw new Error('No chevron.');
+    const textStart =
+      element.getBoundingClientRect().left +
+      parseFloat(style.borderLeftWidth) +
+      parseFloat(style.paddingLeft);
+    return textStart + textWidth - chevron.getBoundingClientRect().left;
+  });
+}
+
+/** The pixels of a screenshot area that have the colour of the app's focus ring. */
+async function focusColouredPixels(
+  page: Page,
+  clip: { x: number; y: number; width: number; height: number },
+): Promise<number> {
+  const png = await page.screenshot({ clip });
+  // Node has no PNG decoder here; the browser has one.
+  return page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('No 2D canvas.');
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, image.width, image.height);
+    const probe = document.createElement('div');
+    probe.style.color = 'var(--focus)';
+    document.body.append(probe);
+    const focus = getComputedStyle(probe).color.match(/\d+/g)?.map(Number) ?? [];
+    probe.remove();
+    let count = 0;
+    for (let index = 0; index < data.length; index += 4) {
+      if (focus.every((value, channel) => Math.abs((data[index + channel] ?? 0) - value) < 40)) {
+        count += 1;
+      }
+    }
+    return count;
+  }, png.toString('base64'));
+}
+
 /** The computed value of `property`, as forced colors paint it. */
 function cssOf(locator: Locator, property: string): Promise<string> {
   return locator.evaluate(
@@ -181,5 +233,49 @@ test.describe('accessibility audit', { tag: ['@desktop', '@no-tablet', '@no-phon
         expect(Math.min(...(await rowHeights(page)))).toBeGreaterThan(rowHeight);
       });
     }
+  });
+
+  test('with the text spacing of WCAG 1.4.12, the Moderator filter shows its whole text (B4)', async ({
+    page,
+  }) => {
+    for (const width of [1280, 375]) {
+      await test.step(`at ${width} px`, async () => {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/log');
+        const moderator = page.getByLabel('Moderator', { exact: true });
+        await page.addStyleTag({ content: TEXT_SPACING });
+
+        await expect(moderator).toHaveValue('');
+        expect(await textOverrun(moderator)).toBeLessThanOrEqual(0);
+        // The longest username of the demo data.
+        await moderator.selectOption('mod_aurora');
+        expect(await textOverrun(moderator)).toBeLessThanOrEqual(0);
+      });
+    }
+  });
+
+  test('the date picker button of From has the focus ring of the app (B5)', async ({ page }) => {
+    await page.goto('/log');
+    const from = page.getByLabel('From');
+    // The picker button is at the right end of the field. The area leaves out the border of the
+    // field and the day, month and year, which show their focus in other ways.
+    const box = await from.boundingBox();
+    if (!box) throw new Error('From is not on screen.');
+    const pickerArea = {
+      x: box.x + box.width - 36,
+      y: box.y + 2,
+      width: 34,
+      height: box.height - 4,
+    };
+    // focus() goes to the first of the three date parts; two Tabs go to the last one.
+    await from.focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    expect(await focusColouredPixels(page, pickerArea)).toBe(0);
+
+    await page.keyboard.press('Tab');
+
+    await expect(from).toBeFocused();
+    expect(await focusColouredPixels(page, pickerArea)).toBeGreaterThan(50);
   });
 });
