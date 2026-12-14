@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
-import { graphql, HttpResponse } from 'msw';
+import { delay, graphql, HttpResponse } from 'msw';
 import type {
   QueueMetaQuery,
   QueueMetaQueryVariables,
@@ -271,6 +271,82 @@ describe('QueueToolbar', () => {
     // Item 3 is in the new results too, but it is no longer the active item.
     expect(rows[2]).toHaveAttribute('tabindex', '-1');
     expect(screen.getByRole('menuitemcheckbox', { name: 'Spam' })).toHaveFocus();
+  });
+
+  // The item of the view before stays in its own history entry for Back.
+  it('leaves the active item out of the URL of a filter change', async () => {
+    recordQueueRequests();
+    const { user } = await renderScreen();
+    await user.click(rowsOf()[2]!);
+    await waitFor(() => expect(window.location.search).toBe('?item=content-00003'));
+
+    await user.click(screen.getByRole('button', { name: 'Reason' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Spam' }));
+
+    expect(window.location.search).toBe('?reasons=SPAM');
+  });
+
+  // Next.js renders a new URL a moment after pushState. The delayed URL update of the item before
+  // can come in between: it must not add that item to the URL of the new view.
+  it('keeps the item before out of a filter change made before its URL update', async () => {
+    recordQueueRequests();
+    const { rerender } = await renderScreen();
+    jest.useFakeTimers();
+    try {
+      const user = userEvent.setup({ delay: null });
+      await user.click(rowsOf()[2]!);
+      await user.click(screen.getByRole('button', { name: 'Reason' }));
+      await user.click(screen.getByRole('menuitemcheckbox', { name: 'Spam' }));
+      act(() => jest.advanceTimersByTime(300));
+
+      expect(window.location.search).toBe('?reasons=SPAM');
+    } finally {
+      jest.useRealTimers();
+    }
+    rerender();
+    await screen.findByText('42 reports');
+    expect(rowsOf()[0]).toHaveClass('bg-row-active');
+  });
+
+  // Back and Forward change the URL without a click; the view follows it, as it follows a link.
+  it('Back makes the item of the earlier URL active again', async () => {
+    recordQueueRequests();
+    const { user, rerender } = await renderScreen();
+    await user.click(rowsOf()[5]!);
+    await waitFor(() => expect(window.location.search).toBe('?item=content-00006'));
+    await user.click(screen.getByRole('button', { name: 'Reason' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Spam' }));
+    rerender();
+    await screen.findByText('42 reports');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(window.location.search).toBe('?reasons=SPAM&item=content-00001'));
+
+    // What Back does: the browser restores the URL of the entry before, and Next.js renders it.
+    window.history.replaceState(null, '', '/queue?item=content-00006');
+    rerender();
+
+    await screen.findByText('120 reports');
+    expect(rowsOf()[5]).toHaveClass('bg-row-active');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(window.location.search).toBe('?item=content-00006');
+  });
+
+  it('keeps the item of the URL while the results of Back load', async () => {
+    recordQueueRequests();
+    const { rerender } = await renderScreen('/queue?reasons=SPAM');
+    await waitFor(() => expect(window.location.search).toBe('?reasons=SPAM&item=content-00001'));
+    // The unfiltered queue is not in the cache yet: it takes longer than the URL update of 150 ms.
+    server.use(
+      api.query<QueueQuery, QueueQueryVariables>('Queue', async ({ variables }) => {
+        if (variables.filter.reasons === undefined) await delay(400);
+      }),
+    );
+
+    window.history.replaceState(null, '', '/queue?item=content-00006');
+    rerender();
+
+    await screen.findByText('120 reports', {}, { timeout: 2000 });
+    expect(rowsOf()[5]).toHaveClass('bg-row-active');
   });
 
   it('announces nothing when the results of a filter change fail to load', async () => {

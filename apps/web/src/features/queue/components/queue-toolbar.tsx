@@ -48,8 +48,9 @@ export const QueueToolbar = memo(function QueueToolbar({
   const filtersRef = useRef<HTMLDivElement>(null);
 
   function changeParams(patch: Partial<QueueSearchParams>) {
-    // Each change is a history entry, so Back takes it back.
-    setParams(patch, { history: 'push' });
+    // Each change is a history entry, so Back takes it back. The active item stays in the entry
+    // before; the new results start with their first item.
+    setParams({ ...patch, item: undefined }, { history: 'push' });
   }
 
   function focusFilters() {

@@ -21,6 +21,7 @@ const KEYBOARD_TABLE = [
   { row: 'Esc', keys: ['Escape'], singleKey: false, entries: 1 },
   { row: '?', keys: ['?'], singleKey: true, entries: 1 },
   { row: 'Ctrl/⌘ + Enter', keys: ['Control+Enter', 'Meta+Enter'], singleKey: false, entries: 1 },
+  { row: 'Ctrl/⌘ + Z', keys: ['Control+z', 'Meta+z'], singleKey: false, entries: 1 },
 ];
 
 describe('SHORTCUTS', () => {

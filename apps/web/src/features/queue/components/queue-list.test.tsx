@@ -22,6 +22,7 @@ function renderList(overrides: Partial<QueueListProps> = {}) {
     loadMoreFailed: false,
     onLoadMore: jest.fn(),
     onActivate: jest.fn(),
+    onFocusRow: jest.fn(),
     onToggleSelect: jest.fn(),
     onMove: jest.fn(),
     onMoveTo: jest.fn(),
@@ -193,6 +194,22 @@ describe('QueueList', () => {
     expect(screen.getAllByRole('option')[0]).toHaveFocus();
     expect(props.onToggleSelect).toHaveBeenCalledWith('content-00001');
     expect(props.onOpen).toHaveBeenCalledWith('content-00001');
+  });
+
+  it('reports a row that gets the focus while another item is active, and not the active row', async () => {
+    const user = userEvent.setup();
+    const items = buildItems(10);
+    const { props, rerender } = renderList({ items, activeId: 'content-09999' });
+
+    await user.tab();
+
+    expect(props.onFocusRow).toHaveBeenCalledWith('content-00001');
+    act(() => screen.getAllByRole('option')[0]!.blur());
+    jest.mocked(props.onFocusRow).mockClear();
+    rerender(<QueueList {...props} activeId="content-00001" />);
+    await user.tab();
+    expect(screen.getAllByRole('option')[0]).toHaveFocus();
+    expect(props.onFocusRow).not.toHaveBeenCalled();
   });
 
   it.each(['ArrowDown', 'ArrowUp', 'Home', 'End', ' ', 'Enter'])(

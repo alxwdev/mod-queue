@@ -103,6 +103,19 @@ describe('useFocusRow', () => {
     expect(screen.getByRole('button', { name: 'a' })).not.toHaveFocus();
   });
 
+  // Radix calls the close handler of a dialog in a timeout, also after the screen has unmounted. A
+  // row with the same id then belongs to another screen, where its focus would make it active.
+  it('does nothing when it is called after the list has unmounted', () => {
+    render(<Rows ids={['a']} />);
+    const { focusRow, unmount } = renderFocusRow();
+    unmount();
+
+    act(() => focusRow('a'));
+    nextFrames(1);
+
+    expect(screen.getByRole('button', { name: 'a' })).not.toHaveFocus();
+  });
+
   it('does not scroll for an item that is not loaded', () => {
     const { focusRow, handle } = renderFocusRow();
 

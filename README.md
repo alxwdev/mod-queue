@@ -2,7 +2,7 @@
 
 A keyboard-first console for community moderators: work through 10,000+ reported posts and comments with one key per decision.
 
-**[Live demo](https://mod-queue.vercel.app)** (synthetic data, reset every day at 05:00 UTC) · **[2-minute video](https://youtu.be/DhdIKlh9KvM)** (no sound, with captions) · **[Implementation plan](docs/plan/README.md)**
+**[Live demo](https://mod-queue.vercel.app)** (synthetic data, reset every day between 05:00 and 06:00 UTC) · **[2-minute video](https://youtu.be/DhdIKlh9KvM)** (no sound, with captions) · **[Implementation plan](docs/plan/README.md)**
 
 **For reviewers:** start with [`docs/architecture.md`](docs/architecture.md), the [ADRs](docs/adr/) and [`docs/quality.md`](docs/quality.md).
 
@@ -21,7 +21,7 @@ The moderators of a large community handle thousands of reports a day, and a too
 - **Queue of 10,000+ reports.** A virtualized list with a preview of the active report: its text, the reports and the author's history. Desktop shows the list and the preview side by side; a tablet opens the report in a slide-over, a phone in a full-screen view with a bottom bar.
 - **Filters and sort in the URL.** Reason, type, community and age; oldest first, newest first or most reported. A link opens the same view, also a single report (`?item=`).
 - **One key per decision.** Approve; remove with a reason, which fills a message template with a live preview; ban the author for 1, 3, 7 or 30 days or permanently. Each action works on one report or on up to 200 selected reports.
-- **Optimistic, with undo.** The list moves on at once, the server confirms in the background, and `z` or the toast's Undo brings the reports back. When another moderator was faster, the app says who.
+- **Optimistic, with undo.** The list moves on at once, the server confirms in the background, and `z`, `Ctrl` + `Z` or the toast's Undo brings the reports back. When another moderator was faster, the app says who.
 - **Mod log.** Every action, filtered by action, moderator and dates, and searchable; a table on desktop and cards on a phone.
 - **Queue health.** Four numbers and three charts (reports per hour, median time to action, top reasons), each with a data table.
 - **Removal reasons.** Create, edit and archive the reasons and their message templates.
@@ -40,6 +40,7 @@ The moderators of a large community handle thousands of reports a day, and a too
 | `r`                       | Remove…                                                        |
 | `b`                       | Ban author…                                                    |
 | `z`                       | Undo the last action                                           |
+| `Ctrl` / `⌘` + `Z`        | Undo the last action, also with the single-key shortcuts off   |
 | `Ctrl` / `⌘` + `Enter`    | Submit the remove or ban dialog                                |
 | `?`                       | Keyboard shortcuts                                             |
 
@@ -183,7 +184,7 @@ Redux or Zustand would keep a second copy of the server data next to the Apollo 
 | Performance     | Lighthouse CI, Event Timing          | Scores, LCP, CLS and script size of each screen; the INP of a bulk action                       |
 | Manual          | NVDA, Narrator, browsers             | The accessibility audit and the bug bash before the release                                     |
 
-The suite has 1,239 Jest tests (`shared` 112, `api` 196, `web` 931) and 32 Playwright tests in 11 files. Web tests use MSW, never a mocked Apollo client; API tests use a real Postgres, never a mocked Prisma; E2E tests reset a seeded database before each test. CI runs format, lint, typecheck and the tests with coverage gates, then the E2E tests and Lighthouse on a production build.
+The suite has 1,266 Jest tests (`shared` 112, `api` 206, `web` 948) and 32 Playwright tests in 11 files. Web tests use MSW, never a mocked Apollo client; API tests use a real Postgres, never a mocked Prisma; E2E tests reset a seeded database before each test. CI runs format, lint, typecheck and the tests with coverage gates, then the E2E tests and Lighthouse on a production build.
 
 ## Run locally
 
@@ -203,6 +204,7 @@ Other commands:
 
 ```sh
 pnpm check                    # format check, lint, typecheck and tests
+pnpm --filter @modqueue/web exec playwright install chromium   # once: the browser of the E2E tests
 pnpm build && pnpm test:e2e   # Playwright against a production build
 pnpm dev:api                  # the API alone, with Apollo Sandbox on http://localhost:4000
 pnpm build && pnpm screenshots   # the images in docs/images
@@ -221,7 +223,7 @@ docs/              Architecture, quality, accessibility, AI log, plan
 
 - **Vercel** builds `apps/web` from `main` (production) and from each pull request (preview). The build command applies the Prisma migrations first (`prisma migrate deploy`).
 - **Neon** hosts PostgreSQL 17: the branch `main` for production, the branch `preview` for the previews.
-- **Vercel Cron** calls `/api/cron/reset-demo` every day at 05:00 UTC, which reseeds the demo data. On the free plan a cron job runs only once a day, so a scheduled GitHub Actions job checks the demo every hour and calls the same route when fewer than 10,000 reports are pending.
+- **Vercel Cron** calls `/api/cron/reset-demo` every day between 05:00 and 06:00 UTC (the free plan runs a cron job at some time in its hour), which reseeds the demo data. On the free plan a cron job runs only once a day, so a scheduled GitHub Actions job checks the demo every hour and calls the same route when fewer than 10,000 reports are pending.
 - **Sentry** gets the errors of the browser and the server, with source maps, and the Web Vitals.
 - **GitHub Actions** runs the checks, the E2E tests and Lighthouse CI on every pull request.
 
@@ -246,7 +248,7 @@ I built ModQueue with Claude Code, from a written plan: [`docs/plan/`](docs/plan
 ## Limitations and next steps
 
 - No sign-in: a moderator switcher in the header stands in for accounts (N15).
-- The demo API is open: anyone can act as any moderator and change the demo data. Each hour a GitHub Actions job resets the demo when fewer than 10,000 reports are pending; other changes, such as edited removal reasons, last until the daily reset at 05:00 UTC. There is no rate limit on mutations yet (N8).
+- The demo API is open: anyone can act as any moderator and change the demo data. Each hour a GitHub Actions job resets the demo when fewer than 10,000 reports are pending; other changes, such as edited removal reasons, last until the daily reset between 05:00 and 06:00 UTC. There is no rate limit on mutations yet (N8).
 - No live updates: new reports and actions of other moderators appear after a reload (N1).
 - A light theme only (N2); no bulk selection on a phone (N4).
 - Mobile Lighthouse performance is 0.72–0.85 (LCP 3.5–4.2 s under simulated slow 4G); first-load JS can shrink (N16).

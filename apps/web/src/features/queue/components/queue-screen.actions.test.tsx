@@ -21,6 +21,7 @@ const RESPONSE_DELAY_MS = 500;
 const RESPONSE_TIMEOUT = { timeout: 2000 };
 
 const TABLET_PX = 800;
+const PHONE_PX = 375;
 
 const serverError = {
   errors: [{ message: 'Unexpected error.', extensions: { code: 'INTERNAL_SERVER_ERROR' } }],
@@ -265,6 +266,23 @@ describe('QueueScreen actions', () => {
     expect(window.location.search).toBe('?item=content-00004');
     expect(window.history.length).toBe(historyLength);
     expect(await findToast('Approved')).toBeInTheDocument();
+  });
+
+  // A modal sheet hides the rest of the page from screen readers and from Tab, so the toasts move
+  // into it while it is open.
+  it('on phone, shows the toast of an action inside the item view, where Undo can be reached', async () => {
+    viewport = mockViewport(PHONE_PX);
+    serve();
+    const { user } = await renderScreen();
+    await user.click(rowsOf()[0]!);
+    const sheet = await screen.findByRole('dialog', { name: 'Report details' });
+    await within(sheet).findByRole('heading', { level: 2, name: 'Post 1' });
+
+    await user.click(within(sheet).getByRole('button', { name: 'Approve' }));
+
+    expect(
+      await within(sheet).findByRole('button', { name: 'Undo' }, RESPONSE_TIMEOUT),
+    ).toBeInTheDocument();
   });
 
   it('has no axe violations with a toast open', async () => {

@@ -116,6 +116,7 @@ describe('ShortcutsDialog', () => {
       [['R'], 'Remove…'],
       [['B'], 'Ban author…'],
       [['Z'], 'Undo the last action'],
+      [['Ctrl + Z', '⌘ + Z'], 'Undo the last action, also with single-key shortcuts off'],
       [['Ctrl + Enter', '⌘ + Enter'], 'Submit the remove or ban dialog'],
     ]);
     expect(rowsOf('General')).toEqual([[['?'], 'Keyboard shortcuts']]);

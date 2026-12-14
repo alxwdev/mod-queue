@@ -15,6 +15,7 @@ import {
   UNDO_WINDOW_MS,
 } from '@modqueue/shared';
 import { useEffect, useMemo, useRef } from 'react';
+import { z } from 'zod';
 import { toastListOf, useToast } from '@/components/ui/toast';
 import {
   APPROVE_CONTENT_MUTATION,
@@ -29,6 +30,7 @@ import {
   removeFromQueue,
   restoreToQueue,
 } from '@/features/queue/lib/queue-cache';
+import { REMOVAL_REASONS_QUERY } from '@/features/removal-reasons/removal-reasons.graphql';
 import { useSettings } from '@/features/settings/use-settings';
 import type {
   ContentStatus,
@@ -215,12 +217,33 @@ function errorCode(error: unknown) {
   return String(error.errors[0]?.extensions?.code);
 }
 
+const fieldErrorsSchema = z.record(z.string(), z.array(z.string()));
+
+/**
+ * The fields and messages of input that the API refuses (`BAD_USER_INPUT`), such as a removal
+ * reason that another moderator archived: a retry with the same input fails the same way.
+ */
+function refusedInput(error: unknown) {
+  if (errorCode(error) !== 'BAD_USER_INPUT' || !CombinedGraphQLErrors.is(error)) return undefined;
+  const fieldErrors = fieldErrorsSchema.safeParse(error.errors[0]?.extensions?.fieldErrors).data;
+  return {
+    fields: Object.keys(fieldErrors ?? {}),
+    message:
+      Object.values(fieldErrors ?? {})
+        .flat()
+        .join(' ') || error.errors[0]?.message,
+  };
+}
+
 type ModerationContext = {
   client: ApolloClient;
   toast: ReturnType<typeof useToast>;
   undoStack: Pick<ReturnType<typeof useUndoStack>, 'push' | 'take'>;
-  /** Whether the success toast names the Z key: single-key shortcuts are on, and not on a phone. */
-  undoKeyHint: boolean;
+  /**
+   * How the success toast says to undo: Z, Ctrl + Z with single-key shortcuts off, or the button on
+   * a phone.
+   */
+  undoHint: string;
   /** A ref: an undo from an older toast must restore into the list on screen now. */
   queueVariables: { readonly current: QueueQueryVariables };
   /** A ref, as `queueVariables`. */
@@ -290,13 +313,24 @@ async function runCommand(context: ModerationContext, command: Command): Promise
   try {
     payload = await sendCommand(client, command, snapshots);
   } catch (error) {
+    const refusal = refusedInput(error);
+    if (refusal?.fields.includes('removalReasonId')) {
+      // The dialog reads the reasons from the cache: without the archived one, it cannot be chosen
+      // again. The error link reports a failure.
+      client
+        .query({ query: REMOVAL_REASONS_QUERY, fetchPolicy: 'network-only' })
+        .catch(() => undefined);
+    }
     // Apollo has dropped the optimistic layer, so the items are in the lists again.
     toast.show({
       title: failureTitle(command),
       description:
-        command.ids.length === 1 ? "It's back in the queue." : "They're back in the queue.",
+        refusal?.message ??
+        (command.ids.length === 1 ? "It's back in the queue." : "They're back in the queue."),
       variant: 'danger',
-      action: { label: 'Retry', onClick: () => void runCommand(context, command) },
+      action: refusal
+        ? undefined
+        : { label: 'Retry', onClick: () => void runCommand(context, command) },
     });
     return { ok: false, error: toErrorLike(error) };
   }
@@ -311,7 +345,7 @@ async function runCommand(context: ModerationContext, command: Command): Promise
     context.undoStack.push({ batchId, items, label });
     toast.show({
       title: label,
-      description: context.undoKeyHint ? 'Press Z to undo.' : 'Select Undo to revert.',
+      description: context.undoHint,
       variant: 'success',
       action: { label: 'Undo', onClick: () => undoBatch(context, batchId) },
     });
@@ -351,7 +385,12 @@ export function useModeration({
   // A phone has no Z key (B8). The layout, not the pointer: a tablet with a touch screen can
   // have a keyboard, and the item sheet takes the keys there.
   const isPhone = useLayoutMode() === 'phone';
-  const undoKeyHint = shortcutsEnabled && !isPhone;
+  // Ctrl + Z is not a single key: the setting leaves it on.
+  const undoHint = isPhone
+    ? 'Select Undo to revert.'
+    : shortcutsEnabled
+      ? 'Press Z to undo.'
+      : 'Press Ctrl+Z to undo.';
   const { canUndo, push, pop, take } = useUndoStack();
 
   const queueVariablesRef = useRef(queueVariables);
@@ -368,7 +407,7 @@ export function useModeration({
       client,
       toast,
       undoStack: { push, take },
-      undoKeyHint,
+      undoHint,
       queueVariables: queueVariablesRef,
       onToastUndo: onToastUndoRef,
     };
@@ -393,5 +432,5 @@ export function useModeration({
       },
       canUndo,
     };
-  }, [client, toast, push, pop, take, undoKeyHint, canUndo]);
+  }, [client, toast, push, pop, take, undoHint, canUndo]);
 }

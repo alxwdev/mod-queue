@@ -7,7 +7,7 @@ import { clampFirst, decodeCursor, encodeCursor } from '../lib/cursor';
 import { parseTimeAndId } from '../lib/keyset';
 
 /** Most actions of one mod log page. */
-const MAX_PAGE_SIZE = 100;
+export const MAX_PAGE_SIZE = 100;
 const MAX_SEARCH_LENGTH = 100;
 
 const ORDER_BY: Prisma.ModActionOrderByWithRelationInput[] = [

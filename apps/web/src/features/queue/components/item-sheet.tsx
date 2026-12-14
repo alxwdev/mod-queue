@@ -1,5 +1,6 @@
-import type { ReactNode, RefObject } from 'react';
+import { type ReactNode, type RefObject, useState } from 'react';
 import { Sheet } from '@/components/ui/sheet';
+import { useToastHost } from '@/components/ui/toast';
 import { PreviewPane, type PreviewPaneHandle } from './preview-pane';
 
 type ItemSheetProps = {
@@ -28,6 +29,11 @@ export function ItemSheet({
   actions,
   previewRef,
 }: ItemSheetProps) {
+  // The toasts of the actions in the sheet must be in it: the sheet is modal, so screen readers
+  // and Tab do not reach the rest of the page, and the Undo of a toast would be out of reach.
+  const [toastHost, setToastHost] = useState<HTMLElement | null>(null);
+  useToastHost(open ? toastHost : null);
+
   return (
     <Sheet
       open={open}
@@ -50,6 +56,8 @@ export function ItemSheet({
       {contentId !== null && (
         <PreviewPane ref={previewRef} key={contentId} contentId={contentId} actions={actions} />
       )}
+      {/* No box of its own: the toast viewport is fixed. */}
+      <div ref={setToastHost} className="contents" />
     </Sheet>
   );
 }

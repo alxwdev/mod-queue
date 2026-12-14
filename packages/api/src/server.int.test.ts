@@ -149,6 +149,21 @@ describe('query limits', () => {
     expect(result.errors?.[0]?.extensions?.code).toBe('GRAPHQL_VALIDATION_FAILED');
     expect(result.errors?.[0]?.message).toBe('The query has 6 aliases; the limit is 5.');
   });
+
+  // 6 levels and no alias: the fields without a DataLoader run once for each of 100 actions.
+  it('reject a query that could run more than 20 SQL queries in fields without a loader', async () => {
+    const server = await startServer(true, jest.fn());
+
+    const result = await run(
+      server,
+      '{ modLog(first: 100) { edges { node { content { reports(first: 100) { id } handledBy { id } } author { history(first: 20) { id } } } } } }',
+    );
+
+    expect(result.errors?.[0]?.extensions?.code).toBe('GRAPHQL_VALIDATION_FAILED');
+    expect(result.errors?.[0]?.message).toBe(
+      'The query could run 300 database queries; the limit is 20.',
+    );
+  });
 });
 
 describe('landing page', () => {

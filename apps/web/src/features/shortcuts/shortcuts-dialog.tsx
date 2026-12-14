@@ -22,6 +22,8 @@ const KEY_NAMES = new Map([
   ['Escape', 'Esc'],
   ['Control+Enter', 'Ctrl + Enter'],
   ['Meta+Enter', '⌘ + Enter'],
+  ['Control+z', 'Ctrl + Z'],
+  ['Meta+z', '⌘ + Z'],
 ]);
 
 function keyName(key: string): string {

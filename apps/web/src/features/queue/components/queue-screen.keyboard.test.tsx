@@ -195,6 +195,24 @@ describe('QueueScreen keyboard', () => {
     expect(screen.getByText('Loading the report')).toBeInTheDocument();
   });
 
+  // The first row is the tab stop while the linked item has no row. The keys act on the active
+  // item, so it must be the focused row, the one that a screen reader has read.
+  it('a row that gets the focus becomes active, also when a link named an item without a row', async () => {
+    const recorded = recordOperations();
+    const { user } = await renderScreen({ route: '/queue?item=content-09999' });
+    await findPreview('Post 9999');
+
+    act(() => rowOf(1).focus());
+    await findPreview('Post 1');
+    await user.keyboard('a');
+
+    await waitFor(() =>
+      expect(recorded.variablesOf('ApproveContent')).toEqual([
+        { input: { contentIds: ['content-00001'] } },
+      ]),
+    );
+  });
+
   it('Esc that closes a tooltip keeps the focus in the preview', async () => {
     const user = userEvent.setup();
     // A header button: the pointer opens its tooltip while the focus is in the preview.
@@ -278,6 +296,22 @@ describe('QueueScreen keyboard', () => {
     await waitFor(() => expect(recorded.variablesOf('UndoModeration')).toHaveLength(1));
     await findToast('Undone');
     expect(rowOf(2)).toBeInTheDocument();
+  });
+
+  // After the toast closes, the moderator who turned the single keys off still has an undo.
+  it('Ctrl + Z undoes the approval while single-key shortcuts are off', async () => {
+    window.localStorage.setItem('modqueue:settings', JSON.stringify({ shortcutsEnabled: false }));
+    const recorded = recordOperations();
+    const { user } = await renderScreen();
+    await findPreview('Post 1');
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    await findToast('Approved');
+
+    await user.keyboard('{Control>}z{/Control}');
+
+    await waitFor(() => expect(recorded.variablesOf('UndoModeration')).toHaveLength(1));
+    await findToast('Undone');
+    expect(rowOf(1)).toBeInTheDocument();
   });
 
   it('z with nothing to undo says so (B7)', async () => {

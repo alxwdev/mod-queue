@@ -61,6 +61,14 @@ export const SHORTCUTS = [
   { id: 'remove', keys: ['r'], label: 'Remove…', group: 'actions', singleKey: true },
   { id: 'ban', keys: ['b'], label: 'Ban author…', group: 'actions', singleKey: true },
   { id: 'undo', keys: ['z'], label: 'Undo the last action', group: 'actions', singleKey: true },
+  // Not a single key: it undoes also while the single-key shortcuts are off.
+  {
+    id: 'undoWithModifier',
+    keys: ['Control+z', 'Meta+z'],
+    label: 'Undo the last action, also with single-key shortcuts off',
+    group: 'actions',
+    singleKey: false,
+  },
   {
     id: 'submit',
     keys: ['Control+Enter', 'Meta+Enter'],

@@ -1,8 +1,9 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
+import { useState } from 'react';
 import { Button } from './button';
-import { ToastProvider, useToast } from './toast';
+import { ToastProvider, useToast, useToastHost } from './toast';
 
 type ShowOptions = Parameters<ReturnType<typeof useToast>['show']>[0];
 
@@ -138,6 +139,38 @@ describe('Toast', () => {
     await user.click(screen.getByRole('button', { name: 'Show' }));
 
     expect(screen.getAllByText('Approved')).toHaveLength(2);
+  });
+
+  // An open modal sheet hides the rest of the page; its toasts must be in it.
+  it('shows the toasts in a host while it is set, and in the page again after it', async () => {
+    const user = userEvent.setup();
+    function Host({ hosting }: { hosting: boolean }) {
+      const [host, setHost] = useState<HTMLElement | null>(null);
+      useToastHost(hosting ? host : null);
+      return <section aria-label="Sheet" ref={setHost} />;
+    }
+    const { rerender } = render(
+      <>
+        <ShowButton title="Approved" />
+        <Host hosting />
+      </>,
+      { wrapper: ToastProvider },
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Show' }));
+
+    const sheet = screen.getByRole('region', { name: 'Sheet' });
+    expect(within(sheet).getByText('Approved')).toBeInTheDocument();
+
+    rerender(
+      <>
+        <ShowButton title="Approved" />
+        <Host hosting={false} />
+      </>,
+    );
+
+    expect(within(sheet).queryByText('Approved')).not.toBeInTheDocument();
+    expect(screen.getByText('Approved')).toBeInTheDocument();
   });
 
   it('needs a ToastProvider', () => {

@@ -116,6 +116,46 @@ describe('useHotkeys', () => {
     expect(help).not.toHaveBeenCalled();
   });
 
+  // Ctrl + Z undoes in most apps. It is not a single key, so the setting leaves it on (WCAG 2.1.4).
+  it.each(['ctrlKey', 'metaKey'] as const)(
+    'runs Z with %s as a shortcut of its own, also while single-key shortcuts are off',
+    (modifier) => {
+      window.localStorage.setItem('modqueue:settings', JSON.stringify({ shortcutsEnabled: false }));
+      const undo = jest.fn();
+      const undoWithModifier = jest.fn();
+      renderHotkeys({ undo, undoWithModifier });
+
+      press('z', { [modifier]: true });
+      // The Ukrainian layout types "я" on the Z key.
+      press('я', { code: 'KeyZ', [modifier]: true });
+
+      expect(undoWithModifier).toHaveBeenCalledTimes(2);
+      expect(undo).not.toHaveBeenCalled();
+    },
+  );
+
+  it('ignores Z with Ctrl and Shift, and with Ctrl and Alt', () => {
+    const undoWithModifier = jest.fn();
+    renderHotkeys({ undoWithModifier });
+
+    press('Z', { ctrlKey: true, shiftKey: true });
+    // Windows reports AltGr as Ctrl + Alt; it types characters on some layouts.
+    press('z', { ctrlKey: true, altKey: true });
+
+    expect(undoWithModifier).not.toHaveBeenCalled();
+  });
+
+  // A text field undoes its own typing.
+  it('ignores Ctrl + Z in a text field', () => {
+    const undoWithModifier = jest.fn();
+    renderHotkeys({ undoWithModifier });
+    render(<textarea aria-label="Message" />);
+
+    press('z', { ctrlKey: true }, screen.getByRole('textbox', { name: 'Message' }));
+
+    expect(undoWithModifier).not.toHaveBeenCalled();
+  });
+
   it('ignores a letter with Shift', () => {
     const approve = jest.fn();
     renderHotkeys({ approve });

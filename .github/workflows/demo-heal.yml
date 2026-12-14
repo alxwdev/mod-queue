@@ -26,6 +26,14 @@ jobs:
       MIN_PENDING: 10000
       CRON_SECRET: ${{ secrets.CRON_SECRET }}
     steps:
+      # The next step uses the secret only when a reset is needed: without this check, every run
+      # would stay green until the day the demo needs a reset, and that run would fail.
+      - name: Check that the secret CRON_SECRET is set
+        run: |
+          if [[ -z "$CRON_SECRET" ]]; then
+            echo "::error::The repository secret CRON_SECRET is missing. Add it with the value of CRON_SECRET in Vercel."
+            exit 1
+          fi
       - name: Reset the demo data if the queue was emptied
         run: |
           body=$(curl --fail --silent --show-error --max-time 30 \

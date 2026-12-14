@@ -6,6 +6,7 @@ import {
   useVirtualizer,
 } from '@tanstack/react-virtual';
 import {
+  type FocusEvent,
   type KeyboardEvent,
   type Ref,
   useCallback,
@@ -32,6 +33,13 @@ const LOAD_MORE_THRESHOLD = 10;
 // The element id of a row is this prefix and the item id (QueueRow).
 const ROW_ID_PREFIX = 'queue-row-';
 
+/** The item id of a row element, else `null`. */
+function rowIdOf(target: EventTarget): string | null {
+  return target instanceof HTMLElement && target.id.startsWith(ROW_ID_PREFIX)
+    ? target.id.slice(ROW_ID_PREFIX.length)
+    : null;
+}
+
 export type QueueListHandle = {
   scrollToIndex: (index: number, options?: ScrollToOptions) => void;
 };
@@ -47,6 +55,8 @@ type QueueListProps = {
   loadMoreFailed: boolean;
   onLoadMore: () => void;
   onActivate: (id: string) => void;
+  /** A row that is not active got the focus (Tab, a click): it must become active. */
+  onFocusRow: (id: string) => void;
   onToggleSelect: (id: string) => void;
   /** `↓` / `↑`: the next or the previous item becomes active. */
   onMove: (delta: 1 | -1) => void;
@@ -70,6 +80,7 @@ export function QueueList({
   loadMoreFailed,
   onLoadMore,
   onActivate,
+  onFocusRow,
   onToggleSelect,
   onMove,
   onMoveTo,
@@ -141,16 +152,19 @@ export function QueueList({
   const now = useMinuteClock();
   const loaderItem = virtualItems.find((virtualItem) => virtualItem.index === items.length);
 
+  // The keys and the preview act on the active item: it must be the focused row, the one that
+  // screen readers have read. The tab stop is not active while a link names an item without a row.
+  function handleFocus(event: FocusEvent<HTMLDivElement>) {
+    const rowId = rowIdOf(event.target);
+    if (rowId !== null && rowId !== activeId) onFocusRow(rowId);
+  }
+
   // The keys of the listbox (architecture.md, "Keyboard model"); they work also while the
   // single-key shortcuts are off. A key with a modifier is not one of them.
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     // Space and Enter act on the focused row, the one that screen readers have read.
-    const { target } = event;
-    const rowId =
-      target instanceof HTMLElement && target.id.startsWith(ROW_ID_PREFIX)
-        ? target.id.slice(ROW_ID_PREFIX.length)
-        : null;
+    const rowId = rowIdOf(event.target);
     switch (event.key) {
       case 'ArrowDown':
         onMove(1);
@@ -187,6 +201,7 @@ export function QueueList({
           role="listbox"
           aria-label="Report queue"
           aria-multiselectable="true"
+          onFocus={handleFocus}
           onKeyDown={handleKeyDown}
         >
           {virtualItems.map((virtualItem) => {

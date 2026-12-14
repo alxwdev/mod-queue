@@ -22,11 +22,14 @@ function isIgnoredTarget(target: EventTarget | null): boolean {
 
 function findShortcut(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing) return undefined;
-  if (event.ctrlKey || event.metaKey || event.altKey) return undefined;
+  // Windows reports AltGr, which types characters on some layouts, as Ctrl + Alt.
+  if (event.altKey) return undefined;
   // `?` needs Shift on most layouts; a letter with Shift is not a shortcut.
   if (event.shiftKey && event.key !== '?') return undefined;
   if (isIgnoredTarget(event.target)) return undefined;
-  const key = shortcutKey(event);
+  // The registry writes a key with Ctrl or ⌘ as `Control+z` or `Meta+z`.
+  const modifier = event.ctrlKey ? 'Control+' : event.metaKey ? 'Meta+' : '';
+  const key = modifier + shortcutKey(event);
   return SHORTCUTS.find((shortcut) => shortcut.keys.some((entry) => entry === key));
 }
 

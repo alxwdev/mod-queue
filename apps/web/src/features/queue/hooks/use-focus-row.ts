@@ -14,16 +14,26 @@ export function useFocusRow(
   emptyStateRef: RefObject<HTMLElement | null>,
 ) {
   const frameRef = useRef<number | null>(null);
+  // Radix calls the close handler of a dialog in a timeout, also after the screen has unmounted: a
+  // row with the same id then belongs to another screen, where its focus would make it active.
+  const isMountedRef = useRef(false);
 
   const cancel = useCallback(() => {
     if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current);
     frameRef.current = null;
   }, []);
 
-  useEffect(() => cancel, [cancel]);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      cancel();
+    };
+  }, [cancel]);
 
   const focusWhenRendered = useCallback(
     (find: () => HTMLElement | null, options?: FocusOptions) => {
+      if (!isMountedRef.current) return;
       // Only the newest target gets the focus: an older wait would take it back while j is held.
       cancel();
       let tries = 0;

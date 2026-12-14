@@ -11,6 +11,7 @@ const resetDemoDataMock = jest.mocked(resetDemoData);
 
 describe('POST /api/test/reset', () => {
   const flag = process.env.E2E_TEST_ROUTES;
+  const vercelEnv = process.env.VERCEL_ENV;
 
   beforeEach(() => {
     resetDemoDataMock.mockClear();
@@ -19,6 +20,19 @@ describe('POST /api/test/reset', () => {
   afterEach(() => {
     if (flag === undefined) delete process.env.E2E_TEST_ROUTES;
     else process.env.E2E_TEST_ROUTES = flag;
+    if (vercelEnv === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = vercelEnv;
+  });
+
+  // One wrong variable in Vercel must not let anyone replace the data of the live demo.
+  it('answers 404 in a Vercel production deployment, also when E2E_TEST_ROUTES is "1"', async () => {
+    process.env.E2E_TEST_ROUTES = '1';
+    process.env.VERCEL_ENV = 'production';
+
+    const response = await POST();
+
+    expect(response.status).toBe(404);
+    expect(resetDemoDataMock).not.toHaveBeenCalled();
   });
 
   it('answers 404 when E2E_TEST_ROUTES is not set', async () => {
