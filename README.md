@@ -252,7 +252,7 @@ I built ModQueue with Claude Code, from a written plan: [`docs/plan/`](docs/plan
 - No live updates: new reports and actions of other moderators appear after a reload (N1).
 - A light theme only (N2); no bulk selection on a phone (N4).
 - Mobile Lighthouse performance is 0.72–0.85 (LCP 3.5–4.2 s under simulated slow 4G); first-load JS can shrink (N16).
-- The queue gets slower after about 4,600 loaded items (B1); the other known bugs are B3, B4 (in part), B6 and B9–B11.
+- The queue gets slower after about 4,600 loaded items (B1); the other known bugs are B3, B4 (in part), B6 and B9–B12.
 
 The ordered list of the next steps is the [backlog](docs/plan/backlog.md).
 
