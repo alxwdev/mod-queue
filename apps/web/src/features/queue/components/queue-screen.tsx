@@ -278,7 +278,10 @@ export function QueueScreen() {
     // The promise never rejects; the hook shows the toasts.
     void moderation.undoLast().then((result) => {
       leavesEmptyStateRef.current = false;
-      if (result?.ok) focusRestored(result.restoredIds, focused);
+      // An empty stack, for example after a moderator switch (B7). Not a toast: in the item sheet,
+      // a toast would take the next Esc (B11).
+      if (result === null) announce('Nothing to undo.');
+      else if (result.ok) focusRestored(result.restoredIds, focused);
     });
   }
 
@@ -300,7 +303,8 @@ export function QueueScreen() {
   function clearFilters() {
     // The button goes away with the filters: the focus goes to the filter controls.
     toolbarRef.current?.focusFilters();
-    setParams(CLEARED_QUEUE_FILTERS, { history: 'push' });
+    // As a filter change in the toolbar: the active item stays in the history entry before.
+    setParams({ ...CLEARED_QUEUE_FILTERS, item: undefined }, { history: 'push' });
   }
 
   /** Changes the selection for the moderator, not after an action. */
@@ -347,6 +351,9 @@ export function QueueScreen() {
       focusItem(null);
       return;
     }
+    // Radix calls this in a timeout, also after the screen has unmounted: a row with this id then
+    // belongs to another screen, and its focus would make that row active there.
+    if (listRef.current === null) return;
     // The active row is the tab stop, which the list always renders. An item that is not loaded
     // has no row: then Radix returns the focus to where it was.
     const row = document.getElementById(`queue-row-${activeId}`);
@@ -457,35 +464,46 @@ export function QueueScreen() {
     if (isLost) sheetPreviewRef.current?.focus();
   }, [isSheetOpen, sheetItemId]);
 
-  // Desktop: the URL names the active item, so a reload or a copied link opens it again. Below
-  // desktop the URL names the item of the open sheet.
-  useEffect(() => {
-    if (layoutMode !== 'desktop') return;
-    const timer = window.setTimeout(
-      () => setParams({ item: activeId ?? undefined }, { history: 'replace' }),
-      ITEM_URL_DELAY_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [activeId, layoutMode, setParams]);
-
   // The filters and the sort of the results on screen. When the results of other ones arrive (a
-  // filter change, Back or Forward), the first item becomes active, the list scrolls to the top and
-  // screen readers hear the new count. The first load is not a change. `itemsChanged` would keep
-  // an active item that is in the new results too, so the first one is set here.
+  // filter change, Back or Forward), the item of the URL becomes active, as with a link: Back and
+  // Forward restore the item of their history entry. A filter change leaves it out, so the first
+  // item becomes active. The list scrolls to the active row, and screen readers hear the new count.
+  // The first load is not a change. `itemsChanged` would keep an active item that is in the new
+  // results too, so the item is set here.
   const viewKey = JSON.stringify(queueVariables);
   const [shownViewKey, setShownViewKey] = useState(viewKey);
-  if (!isLoading && error === undefined && shownViewKey !== viewKey) {
+  const isViewChanging = shownViewKey !== viewKey;
+  if (!isLoading && error === undefined && isViewChanging) {
     setShownViewKey(viewKey);
-    dispatch({ type: 'moveTo', position: 'first', ids });
+    if (params.item === undefined) dispatch({ type: 'moveTo', position: 'first', ids });
+    else dispatch({ type: 'activate', id: params.item });
   }
   const handledViewKey = useRef(shownViewKey);
   const hasCountToAnnounceRef = useRef(false);
+  const scrollToActiveRow = useEffectEvent(() => {
+    const index = activeId === null ? -1 : ids.indexOf(activeId);
+    listRef.current?.scrollToIndex(Math.max(index, 0));
+  });
   useEffect(() => {
     if (handledViewKey.current === shownViewKey) return;
     handledViewKey.current = shownViewKey;
     hasCountToAnnounceRef.current = true;
-    listRef.current?.scrollToIndex(0);
+    scrollToActiveRow();
   }, [shownViewKey]);
+
+  // Desktop: the URL names the active item, so a reload or a copied link opens it again. Below
+  // desktop the URL names the item of the open sheet. Not while the results of another view load:
+  // the list is empty then, and the item of the URL must wait for them. Next.js renders a new URL a
+  // moment after pushState: a URL that changed after the timer started belongs to a newer view.
+  useEffect(() => {
+    if (layoutMode !== 'desktop' || isLoading || isViewChanging) return;
+    const startUrl = window.location.href;
+    const timer = window.setTimeout(() => {
+      if (window.location.href !== startUrl) return;
+      setParams({ item: activeId ?? undefined }, { history: 'replace' });
+    }, ITEM_URL_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [activeId, isLoading, isViewChanging, layoutMode, setParams]);
 
   // The count of a list from the cache can be out of date: an undo raises only the count of the list
   // on screen. So the count is announced when the server has answered.
@@ -533,6 +551,8 @@ export function QueueScreen() {
         loadMoreFailed={loadMoreError !== undefined}
         onLoadMore={loadMore}
         onActivate={activateItem}
+        // Not `activateItem`: a row that gets the focus does not open the sheet.
+        onFocusRow={(id) => dispatch({ type: 'activate', id })}
         onToggleSelect={toggleSelect}
         onMove={(delta) => navigate({ type: 'move', delta, ids })}
         onMoveTo={(position) => navigate({ type: 'moveTo', position, ids })}

@@ -177,4 +177,14 @@
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
+
+  /*
+   * The picker button of a date field draws the focus ring of Chrome, and a :focus-visible rule does
+   * not reach it (B5). The colour and the width of that ring can be set: it shows only on focus.
+   */
+  ::-webkit-calendar-picker-indicator {
+    outline-color: var(--focus);
+    outline-width: 2px;
+    outline-offset: 2px;
+  }
 }

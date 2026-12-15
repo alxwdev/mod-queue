@@ -16,9 +16,14 @@ import { buildModLogPage } from '@/test/fixtures/mod-log';
 import { buildQueuePage } from '@/test/fixtures/queue';
 import { buildQueuePendingCount } from '@/test/fixtures/queue-health';
 import { server } from '@/test/msw/server';
+import { mockViewport } from '@/test/viewport';
 import { useModeration } from './use-moderation';
 
 const api = graphql.link('/api/graphql');
+
+const PHONE_PX = 375;
+
+let viewport: ReturnType<typeof mockViewport> | undefined;
 
 const variables = toQueueVariables(QUEUE_SEARCH_PARAMS_DEFAULTS);
 
@@ -173,6 +178,8 @@ function toastWith(title: string) {
 describe('useModeration', () => {
   afterEach(() => {
     window.localStorage.clear();
+    viewport?.restore();
+    viewport = undefined;
   });
 
   it('takes an approved item out of the queue before the response', async () => {
@@ -212,8 +219,19 @@ describe('useModeration', () => {
     expect(within(toast).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
   });
 
-  it('tells how to undo without the keyboard while single-key shortcuts are off', async () => {
+  // Ctrl + Z is not a single key: it works after the toast has closed.
+  it('names Ctrl + Z while single-key shortcuts are off', async () => {
     window.localStorage.setItem('modqueue:settings', JSON.stringify({ shortcutsEnabled: false }));
+    serve();
+    const { result } = await renderLoaded();
+
+    await run(() => result.current.moderation.approve(['content-00002']));
+
+    expect(toastWith('Approved')).toHaveTextContent('Press Ctrl+Z to undo.');
+  });
+
+  it('tells how to undo without the keyboard on a phone, which has no Z key (B8)', async () => {
+    viewport = mockViewport(PHONE_PX);
     serve();
     const { result } = await renderLoaded();
 
@@ -345,6 +363,35 @@ describe('useModeration', () => {
     await run(() => result.current.moderation.ban(['content-00004', 'content-00005'], BAN));
 
     expect(toastWith("Couldn't ban the authors of 2 items.")).toBeInTheDocument();
+  });
+
+  // Another moderator archived the reason after the dialog had loaded the list.
+  it('says why the API refused the reason, offers no Retry and loads the reasons again', async () => {
+    const reasonRefused = {
+      errors: [
+        {
+          message: 'Some fields are not valid. Correct them and try again.',
+          extensions: {
+            code: 'BAD_USER_INPUT',
+            fieldErrors: {
+              removalReasonId: ['This removal reason is no longer available. Choose another one.'],
+            },
+          },
+        },
+      ],
+    };
+    const mock = serve(api.mutation('RemoveContent', () => HttpResponse.json(reasonRefused)));
+    const { result } = await renderLoaded();
+
+    await run(() => result.current.moderation.remove(['content-00001'], REMOVE));
+
+    expect(result.current.ids[0]).toBe('content-00001');
+    const toast = toastWith("Couldn't remove 1 item.");
+    expect(toast).toHaveTextContent(
+      'This removal reason is no longer available. Choose another one.',
+    );
+    expect(within(toast).queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    await waitFor(() => expect(mock.variablesOf('RemovalReasons')).toHaveLength(1));
   });
 
   it('warns about ALREADY_HANDLED items and keeps only the applied ones for undo', async () => {

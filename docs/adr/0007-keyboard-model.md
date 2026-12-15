@@ -1,7 +1,8 @@
 # 0007. Keyboard model: a listbox, one shortcut registry, focus rules in a reducer
 
 - Status: Accepted
-- Date: 2026-11-13
+- Decided: 2026-11-13 ([decisions.md](../plan/decisions.md))
+- Written: 2026-12-08, after the release; it also records what the implementation showed.
 
 ## Context
 
@@ -28,4 +29,4 @@ We considered these options:
 - The focus rules are tested without a browser.
 - With virtualization, a row must render before it can take the focus: `focusRow` focuses it on the next animation frame, and tests must wait for it.
 - Our own hook must handle keyboard layouts: a letter that is not Latin matches by `event.code`, so the shortcuts work with a Ukrainian layout (fixed in task 12.1).
-- In browse mode, NVDA keeps single letters for itself; the help dialog tells its users to pass a key through with NVDA + Space.
+- In browse mode, NVDA keeps single letters for itself, and so does the scan mode of Narrator; the help dialog tells their users to pass a key through with NVDA + Space or Narrator + Space.

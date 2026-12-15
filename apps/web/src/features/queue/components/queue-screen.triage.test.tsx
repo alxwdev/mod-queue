@@ -257,9 +257,9 @@ describe('QueueScreen keyboard flow', () => {
 
       await expectFocusOnRow(3);
       expect(() => rowOf(2)).toThrow();
-      // Z is off too: the toast names the button.
-      expect(await findToast('Approved')).toHaveTextContent('Select Undo to revert.');
-      await expectAnnouncedOnce('Approved Select Undo to revert.');
+      // Z is off too: the toast names Ctrl + Z, which is not a single key.
+      expect(await findToast('Approved')).toHaveTextContent('Press Ctrl+Z to undo.');
+      await expectAnnouncedOnce('Approved Press Ctrl+Z to undo.');
       // Only this approval: the `a` before sent nothing.
       expect(approvals).toEqual([{ input: { contentIds: [idOf(2)] } }]);
       await expectNoAxeViolations();

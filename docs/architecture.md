@@ -46,7 +46,7 @@ One Vercel project serves the whole app. The GraphQL API is the workspace packag
 
 **Writing.** A moderation action changes the Apollo cache at once through an optimistic response and sends the mutation; the server's answer confirms the change, or the cache drops it (next section). The server guards against two moderators with `UPDATE … WHERE status = 'PENDING' RETURNING`: an item that another moderator handled first comes back as `ALREADY_HANDLED`, and the app names that moderator in a toast.
 
-**Demo data.** A Vercel cron job calls `/api/cron/reset-demo` every day at 05:00 UTC and replaces all data with the deterministic seed. The seed also creates reports for the next 30 hours, and the API shows each one only after its time, so the queue fills during the day without real traffic.
+**Demo data.** A Vercel cron job calls `/api/cron/reset-demo` every day between 05:00 and 06:00 UTC (the free plan runs a cron job at some time in its hour) and replaces all data with the deterministic seed. On the Vercel free plan a cron job runs only once a day, so the GitHub Actions workflow `demo-heal.yml` checks the live demo every hour and calls the same route when fewer than 10,000 reports are pending. The seed also creates reports for the next 30 hours, and the API shows each one only after its time, so the queue fills during the day without real traffic.
 
 **Monitoring.** Sentry gets the errors of the browser and of the server, and the Web Vitals of the sampled page loads.
 

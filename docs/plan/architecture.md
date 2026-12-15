@@ -88,6 +88,7 @@ flowchart LR
 | `r` | Remove… (opens dialog) | global | yes |
 | `b` | Ban author… (opens dialog) | global | yes |
 | `z` | Undo last action | global | yes |
+| `Ctrl/⌘ + Z` | Undo last action (added in the final review fixes) | global | no |
 | `Enter` | Desktop: move focus to preview; tablet/phone: open the item sheet | listbox | no |
 | `Esc` | Close sheet / clear selection / leave preview | listbox + sheet | no |
 | `?` | Shortcut help | global | yes (a header button stays available) |

@@ -214,10 +214,10 @@ Who did what (owner's choices): the agent pressed the keys for NVDA and read its
 
 ### Known limits
 
-- Native controls under text spacing: the date fields and the Moderator select of the mod log cut their text (they do not grow). The mod log cards at 375 px: the term "Moderator" is 4 px wider than its column; it stays visible.
-- The date picker button in From and To has the focus ring of Chrome, not the outline of the app.
+- Native controls under text spacing: the date fields and the Moderator select of the mod log cut their text (they do not grow). The mod log cards at 375 px: the term "Moderator" is 4 px wider than its column; it stays visible. Partly fixed in the review fixes (2026-12-13, B4): the Moderator select says "All" and keeps its text; at 375 px an empty date field still hides the last letter of its format hint.
+- The date picker button in From and To has the focus ring of Chrome, not the outline of the app. Fixed in the review fixes (2026-12-13, B5): the ring has the colour, width and offset of the app's outline.
 - In forced colors, Chrome keeps the colours of an SVG (`forced-color-adjust: preserve-parent-color`): the charts keep the colours of the app, and the focus ring of a chart is the blue of the app (3.15:1 on the contrast theme, more than the 3:1 that WCAG asks for).
-- Narrator scan mode keeps the letters that are its own keys, such as `b`: the shortcut does not reach the app, and the Ban… button does the same. The shortcuts dialog tells only NVDA users to press NVDA + Space.
+- Narrator scan mode keeps the letters that are its own keys, such as `b`: the shortcut does not reach the app, and the Ban… button does the same. The shortcuts dialog tells only NVDA users to press NVDA + Space. Fixed in the review fixes (2026-12-13, B2): the dialog names Narrator + Space too (not checked with Narrator).
 - After Undo in a toast, the focus stays on the list of the toasts, and NVDA reads the closed toast again before "Undone". `Tab` goes on from there. Fixed in task 12.1: the focus goes to the first restored row, as after `z` (not yet checked with NVDA).
 - The error below To is not spoken when it appears: the count ("0 actions") is. It is read as the description of To when the focus moves inside the field or comes back to it.
 - NVDA reads the shortcuts dialog and the archive dialog again by itself after their first control.

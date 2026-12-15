@@ -2,7 +2,17 @@
 
 import { CircleAlert, CircleCheck, TriangleAlert, X } from 'lucide-react';
 import { Toast as ToastPrimitive } from 'radix-ui';
-import { createContext, use, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '@/lib/cn';
 import { Button } from './button';
 import { IconButton } from './icon-button';
@@ -31,6 +41,8 @@ type ToastEntry = ToastOptions & { id: number; open: boolean };
 
 type ToastContextValue = {
   show: (options: ToastOptions) => void;
+  /** The element that holds the toasts instead of the page, or `null`. */
+  setHost: (host: HTMLElement | null) => void;
 };
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -43,6 +55,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // did not read it (docs/accessibility.md), so Radix mounts it in this element, which is a live
   // region from the first render on.
   const [announcements, setAnnouncements] = useState<HTMLElement | null>(null);
+  const [host, setHost] = useState<HTMLElement | null>(null);
 
   const show = useCallback((options: ToastOptions) => {
     lastId.current += 1;
@@ -60,7 +73,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const value = useMemo(() => ({ show }), [show]);
+  const value = useMemo(() => ({ show, setHost }), [show]);
+
+  // Radix renders each toast in the viewport, also when the viewport moves into a host.
+  const viewport = (
+    <ToastPrimitive.Viewport
+      data-toast-viewport
+      className="fixed inset-x-0 bottom-20 z-toast flex flex-col gap-2 px-4 md:right-6 md:bottom-24 md:left-auto md:w-96 md:px-0"
+    />
+  );
 
   return (
     <ToastContext value={value}>
@@ -88,10 +109,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             />
           ))}
         </TooltipProvider>
-        <ToastPrimitive.Viewport
-          data-toast-viewport
-          className="fixed inset-x-0 bottom-20 z-toast flex flex-col gap-2 px-4 md:right-6 md:bottom-24 md:left-auto md:w-96 md:px-0"
-        />
+        {host ? createPortal(viewport, host) : viewport}
       </ToastPrimitive.Provider>
     </ToastContext>
   );
@@ -107,6 +125,19 @@ export function useToast(): ToastContextValue {
   const context = use(ToastContext);
   if (!context) throw new Error('useToast needs a ToastProvider above it.');
   return context;
+}
+
+/**
+ * Renders the toasts in `host` while it is set, for example in an open modal sheet: Radix hides the
+ * rest of the page from screen readers and keeps Tab inside the sheet.
+ */
+export function useToastHost(host: HTMLElement | null) {
+  const { setHost } = useToast();
+  useEffect(() => {
+    if (!host) return;
+    setHost(host);
+    return () => setHost(null);
+  }, [host, setHost]);
 }
 
 const variantIcons = {

@@ -196,7 +196,8 @@ function ModeratorSelect({ mods, moderators, moderatorsFailed, onChange }: Moder
   return (
     <Field label="Moderator" className="md:w-40">
       <Select value={draft} onChange={(event) => setDraft(event.target.value)}>
-        <option value="">All moderators</option>
+        {/* As in the Action menu. "All moderators" was cut under the text spacing of WCAG 1.4.12 (B4). */}
+        <option value="">All</option>
         {/* A link can name several moderators, or one that does not exist (any more). */}
         {!isListed && <option value={draft}>{draft.replaceAll(',', ', ')}</option>}
         {moderators?.map(({ id, username }) => (

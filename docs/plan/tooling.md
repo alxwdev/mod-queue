@@ -59,7 +59,7 @@ Windows note: set environment variables in scripts with `cross-env`; keep LF lin
 | `DATABASE_URL` | local, CI, Vercel | `postgresql://modqueue:modqueue@localhost:5432/modqueue`; Neon pooled URL in Vercel | Runtime connection |
 | `DATABASE_URL_UNPOOLED` | Vercel (local: same as above) | Neon direct URL | Migrations (`prisma.config.ts`) |
 | `DATABASE_URL_TEST` | local, CI | `…/modqueue_test` | API integration tests |
-| `CRON_SECRET` | Vercel | 32+ random characters | Protects `/api/cron/reset-demo` |
+| `CRON_SECRET` | Vercel; GitHub repository secret with the same value | 32+ random characters | Protects `/api/cron/reset-demo`; Vercel Cron and `.github/workflows/demo-heal.yml` send it |
 | `E2E_TEST_ROUTES` | local E2E, CI only, **never in Vercel** | `1` | Enables `/api/test/reset` |
 | `NEXT_PUBLIC_APP_ENV` | all | `development` / `preview` / `production` | Sentry environment, dev-only pages |
 | `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_DSN` | Vercel | from Sentry | Client / server error reporting |

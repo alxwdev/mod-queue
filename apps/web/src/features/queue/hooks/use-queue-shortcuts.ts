@@ -19,7 +19,7 @@ type QueueShortcutsOptions = {
 
 /**
  * Connects the shortcuts of the queue to the queue screen: the single keys `j`, `k`, `x`, `a`, `r`,
- * `b` and `z`, and `Esc`, which a Radix layer or the preview handles first.
+ * `b` and `z`, `Ctrl` / `⌘` + `Z`, and `Esc`, which a Radix layer or the preview handles first.
  */
 export function useQueueShortcuts({
   currentId,
@@ -47,6 +47,7 @@ export function useQueueShortcuts({
     remove: onTargets(remove),
     ban: onTargets(ban),
     undo,
+    undoWithModifier: undo,
     escape: clearSelection,
   });
 }

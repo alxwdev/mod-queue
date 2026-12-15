@@ -1,7 +1,8 @@
 # 0010. A testing pyramid: unit, API integration, components, a few E2E journeys
 
 - Status: Accepted
-- Date: 2026-11-13
+- Decided: 2026-11-13 ([decisions.md](../plan/decisions.md))
+- Written: 2026-12-08, after the release; it also records what the implementation showed.
 
 ## Context
 
@@ -20,7 +21,7 @@ Four levels, each with its own tools:
 1. Pure functions and hooks: Jest.
 2. API integration: resolvers, services and SQL against a real PostgreSQL database (`*.int.test.ts`), in one worker.
 3. Components and screens: Testing Library, MSW for the network (never a mocked Apollo client) and jest-axe.
-4. A few Playwright journeys on a production build, at desktop, tablet and phone sizes, with axe in each spec.
+4. A few Playwright journeys on a production build, at desktop, tablet and phone sizes, with axe in 9 of the 11 specs; the other two hold the zoom, forced-colors, text-spacing, focus-ring and performance checks.
 
 Lighthouse CI and the Event Timing measurements of `bulk-perf.spec.ts` cover performance. CI runs every level, and fails when a gated folder or file has less than 80 % line coverage.
 

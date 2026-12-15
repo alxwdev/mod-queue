@@ -7,7 +7,7 @@ import { queueCursorValues, queueKeysetWhere, queueOrderBy } from '../lib/keyset
 
 const HOUR_MS = 3_600_000;
 /** Most items of one queue page. */
-const MAX_PAGE_SIZE = 100;
+export const MAX_PAGE_SIZE = 100;
 
 export type QueueContext = Pick<GraphQLContext, 'prisma' | 'now'>;
 

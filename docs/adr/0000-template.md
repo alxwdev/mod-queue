@@ -1,7 +1,8 @@
 # NNNN. Title of the decision
 
 - Status: Proposed | Accepted | Superseded by [NNNN](NNNN-title.md)
-- Date: YYYY-MM-DD
+- Decided: YYYY-MM-DD
+- Written: YYYY-MM-DD
 
 <!-- Copy this file to NNNN-kebab-case-title.md. Keep the ADR to one page at most. -->
 

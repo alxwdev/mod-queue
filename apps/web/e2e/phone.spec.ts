@@ -34,11 +34,15 @@ function rowOf(page: Page, item: Item) {
   return page.locator(`#${ROW_ID_PREFIX}${item.id}`);
 }
 
-/** The toast whose title is `title`. An open sheet hides the toasts from the accessibility tree. */
-async function expectToast(page: Page, title: string) {
-  const toast = page
+/**
+ * The toast whose title is `title`, with `description` in its text when given. An open sheet hides
+ * the toasts from the accessibility tree.
+ */
+async function expectToast(page: Page, title: string, description?: string) {
+  let toast = page
     .getByRole('listitem', { includeHidden: true })
     .filter({ has: page.getByText(title, { exact: true }) });
+  if (description !== undefined) toast = toast.filter({ hasText: description });
   await expect(toast).toBeVisible();
 }
 
@@ -177,7 +181,8 @@ test.describe('phone', { tag: ['@no-desktop', '@no-tablet', '@phone'] }, () => {
 
     await test.step('Approve shows the next item', async () => {
       await sheet.getByRole('button', { name: 'Approve' }).tap();
-      await expectToast(page, 'Approved');
+      // A phone has no Z key (B8).
+      await expectToast(page, 'Approved', 'Select Undo to revert.');
       await expectShown(item2);
       await expect(page.getByText('499 reports', { exact: true })).toBeVisible();
     });
