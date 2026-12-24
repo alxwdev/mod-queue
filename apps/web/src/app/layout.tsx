@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/next';
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { Providers } from '@/app/providers';
@@ -29,6 +30,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <body className="bg-canvas text-fg">
         <WebVitalsReporter />
         <Providers>{children}</Providers>
+        {/* Only Vercel serves the analytics script; elsewhere (local, CI) the request is a 404. */}
+        {process.env.VERCEL && <Analytics />}
       </body>
     </html>
   );

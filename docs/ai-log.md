@@ -432,3 +432,10 @@ The agent writes the entry before it reports. The owner fills in what the review
 - Checked: in a visible Chromium, signed in to Vercel by the owner, at 1280, 800, 375 and 320 px, with throwaway Playwright scripts in the scratchpad. The conflict check used a second browser context as `mod_birch`. B11 still happens on the tablet: the third `Esc` closed the sheet after two toasts. The preview database is 18 to 19 days old (the daily reset and the hourly check reach production only), so the "last 24 hours" tiles, the reports per hour chart and the Age filters "Last hour" and "Last 24 hours" show 0 there. Not checked: screen readers, forced colors, zoom, the performance numbers. Every moderation action of the check was undone (12,499 pending, as before); the mod log keeps the undone entries, and the test reason "Review test reason edited" stays archived on the preview database.
 - Review: approved, no changes.
 - Deviations: None.
+
+### Vercel Web Analytics (2026-12-24)
+
+- Agent: at the owner's request, added `<Analytics />` of `@vercel/analytics` to the root layout. It renders only when `VERCEL` is set, because other servers answer the script request with 404. New dependency `@vercel/analytics` 2.0.1: it counts the visitors and page views of the demo on the Vercel Hobby plan, without cookies.
+- Checked: in a visible Chromium on `next start`. A build with `VERCEL=1` counts `/queue` once, nothing for five changes of `?item=` and a filter, and `/log` after a click; a build without it sends no analytics request. `pnpm format:check`, `pnpm lint` and `pnpm typecheck` pass; `shared` 112 and `web` 948 tests pass. Not run: the `api` tests and the E2E tests (Docker was off). Not checked: the data in the Vercel dashboard, which needs a deployment.
+- Review: approved, no changes.
+- Deviations: not a task of the plan; the branch is `feature/vercel-analytics`, without a day number (owner's choice).
